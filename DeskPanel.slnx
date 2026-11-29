@@ -1,0 +1,5 @@
+<Solution>
+  <Folder Name="/agent/">
+    <Project Path="agent/DeskPanel.Agent/DeskPanel.Agent.csproj" />
+  </Folder>
+</Solution>
