@@ -39,6 +39,7 @@ private val Track = Color(0xFF1C1C1C)
 fun Dashboard(
     state: ConnState,
     snapshot: Snap?,
+    cpuLoadDisplay: Double? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -52,7 +53,7 @@ fun Dashboard(
                 if (snapshot == null) {
                     Message("Connected", "waiting for the first reading")
                 } else {
-                    Tiles(state.hello, snapshot)
+                    Tiles(state.hello, snapshot, cpuLoadDisplay)
                 }
 
             is ConnState.Waiting -> Message(
@@ -98,7 +99,7 @@ private fun Message(title: String, detail: String) {
 }
 
 @Composable
-private fun Tiles(hello: Hello, snap: Snap) {
+private fun Tiles(hello: Hello, snap: Snap, cpuLoadDisplay: Double?) {
     // Milestone 4 keeps the layout deliberately plain; the adaptive grid and sparklines are
     // milestone 5.
     Column(
@@ -120,7 +121,8 @@ private fun Tiles(hello: Hello, snap: Snap) {
         ) {
             Tile(
                 label = "CPU",
-                value = formatPercent(snap.cpu.load),
+                // Smoothed for reading; snap.cpu.load keeps the measured value.
+                value = formatPercent(cpuLoadDisplay ?: snap.cpu.load),
                 unit = "%",
                 secondary = listOf(
                     formatTemp(snap.cpu.tempC),

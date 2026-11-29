@@ -45,6 +45,29 @@ class History(val capacity: Int = HISTORY_SIZE) {
 
     fun latest(): Double? = if (filled == 0) null else values[(next - 1 + capacity) % capacity]
 
+    /**
+     * Mean of the most recent [count] readings, ignoring gaps, or null if every one of them
+     * is a gap. Used to steady a displayed number without touching the stored samples, so a
+     * graph still shows what was actually measured.
+     */
+    fun mean(count: Int): Double? {
+        if (filled == 0 || count <= 0) {
+            return null
+        }
+
+        var sum = 0.0
+        var seen = 0
+        val take = minOf(count, filled)
+        for (i in 1..take) {
+            values[(next - i + capacity) % capacity]?.let {
+                sum += it
+                seen++
+            }
+        }
+
+        return if (seen == 0) null else sum / seen
+    }
+
     companion object {
         const val HISTORY_SIZE = 120
     }
@@ -95,12 +118,24 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     private val _revision = MutableStateFlow(0)
     val revision: StateFlow<Int> = _revision.asStateFlow()
 
+    /**
+     * CPU load for the tile, averaged over the last few seconds.
+     *
+     * The raw per-second value already tracks what Task Manager reports, but both are
+     * instantaneous samples, so side by side the two numbers jitter against each other. This
+     * is smoothed for reading only: snapshots and history keep the measured values, so the
+     * sparklines stay honest.
+     */
+    private val _cpuLoadDisplay = MutableStateFlow<Double?>(null)
+    val cpuLoadDisplay: StateFlow<Double?> = _cpuLoadDisplay.asStateFlow()
+
     init {
         viewModelScope.launch {
             client.snapshots.collect { snap ->
                 if (snap != null) {
                     histories.record(snap)
                     _snapshot.value = snap
+                    _cpuLoadDisplay.value = histories.cpuLoad.mean(CPU_SMOOTHING_SAMPLES)
                     _revision.value = _revision.value + 1
                 }
             }
@@ -127,5 +162,10 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     override fun onCleared() {
         client.stop()
         super.onCleared()
+    }
+
+    private companion object {
+        /** Four seconds at one snapshot per second. */
+        const val CPU_SMOOTHING_SAMPLES = 4
     }
 }

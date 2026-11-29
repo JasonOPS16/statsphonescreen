@@ -29,8 +29,13 @@ class MainActivity : ComponentActivity() {
 
             val state by model.state.collectAsState()
             val snapshot by model.snapshot.collectAsState()
+            val cpuLoadDisplay by model.cpuLoadDisplay.collectAsState()
 
-            Dashboard(state = state, snapshot = snapshot)
+            Dashboard(
+                state = state,
+                snapshot = snapshot,
+                cpuLoadDisplay = cpuLoadDisplay,
+            )
         }
     }
 

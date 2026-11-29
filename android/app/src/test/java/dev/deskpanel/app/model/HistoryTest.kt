@@ -74,6 +74,44 @@ class HistoryTest {
     }
 
     @Test
+    fun `mean averages only the most recent readings`() {
+        val history = History(8)
+        listOf(0.0, 0.0, 10.0, 20.0, 30.0, 40.0).forEach(history::add)
+
+        assertEquals(25.0, history.mean(4)!!, 0.0001)
+    }
+
+    @Test
+    fun `mean ignores gaps rather than counting them as zero`() {
+        // Counting a missing reading as zero would drag a smoothed number down and invent a
+        // dip the machine never had.
+        val history = History(8)
+        history.add(20.0)
+        history.add(null)
+        history.add(40.0)
+
+        assertEquals(30.0, history.mean(3)!!, 0.0001)
+    }
+
+    @Test
+    fun `mean is null when every recent reading is a gap`() {
+        val history = History(8)
+        history.add(null)
+        history.add(null)
+
+        assertNull(history.mean(2))
+    }
+
+    @Test
+    fun `mean copes with fewer samples than asked for`() {
+        val history = History(8)
+        history.add(10.0)
+
+        assertEquals(10.0, history.mean(4)!!, 0.0001)
+        assertNull(History(8).mean(4))
+    }
+
+    @Test
     fun `default capacity holds two minutes at one hertz`() {
         assertEquals(120, History().capacity)
     }
