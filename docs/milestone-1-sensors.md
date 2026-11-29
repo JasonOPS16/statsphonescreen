@@ -10,9 +10,9 @@ These drive the sampler design in milestone 2.
 |---|---|---|---|
 | `cpu.load` | `CPU Total` (Load) | 13th Gen Intel Core i7-13800H | no |
 | `cpu.perCore` | `CPU Core #n Thread #n` (Load) | same | no |
-| `cpu.tempC` | `CPU Package` (Temperature) | same | **yes** |
-| `cpu.clockMHz` | `P-Core #1..6`, `E-Core #1..8` (Clock) | same | **yes** |
-| `cpu.powerW` | `CPU Package` (Power) | same | **yes** |
+| `cpu.tempC` | `CPU Package` (Temperature) | same | admin **+ PawnIO** |
+| `cpu.clockMHz` | `P-Core #1..6`, `E-Core #1..8` (Clock) | same | admin **+ PawnIO** |
+| `cpu.powerW` | `CPU Package` (Power) | same | admin **+ PawnIO** |
 | `gpu.load` | `GPU Core` (Load) | RTX 4070 Laptop | no |
 | `gpu.tempC` | `GPU Core` (Temperature) | same | no |
 | `gpu.vramUsedMB` | `GPU Memory Used` (SmallData) | same | no |
@@ -20,15 +20,15 @@ These drive the sampler design in milestone 2.
 | `gpu.powerW` | `GPU Package` (Power) | same | no |
 | `gpu.clockMHz` | `GPU Core` (Clock) | same | no |
 | `ram.usedMB` | `Memory Used` (Data) | **Total Memory** | no |
-| `disks[]` | — | no `Storage` device appears unelevated | **yes** |
+| `disks[]` | 2 devices, elevated only | — | **yes** |
 | `net` | not from LHM — `NetworkInterface` byte counters | — | no |
 
 ## Things that bite
 
-**Unelevated CPU package power reads `0 W`, not null.** Temperature and clock correctly
-read null without the kernel driver, but power reports a plausible zero. The sampler must
-treat CPU power as unavailable when it is not elevated rather than publishing `0`, or the
-phone will show a confident, wrong number.
+**CPU package power reads `0 W`, not null, when the driver is missing.** Temperature and clock
+null out honestly; power reports a plausible zero. The sampler must treat CPU power as
+unavailable whenever the on-die sensors are unavailable rather than publishing `0`, or the phone
+will show a confident, wrong number.
 
 **LHM sensor identifiers are not unique.** On the 4070, `GPU Bus` and `GPU Memory` both
 report the identifier `/gpu-nvidia/0/load/3`. Identifiers cannot be used as map keys;
@@ -39,9 +39,9 @@ includes the page file and reported 22.7 GB used on a 16 GB machine. The protoco
 physical one, so the device has to be chosen before the sensor on it. This was a live bug in
 the first version of the mapping.
 
-**No `Storage` device appears without elevation.** Physical disks need the driver, so
-`disks[]` is admin-only in full. Per-disk `usedPct` can come from `DriveInfo` without
-elevation if a non-admin fallback is wanted; read/write throughput cannot.
+**No `Storage` device appears without elevation.** Elevated, 2 devices show up. Per-disk
+`usedPct` can come from `DriveInfo` without elevation if a non-admin fallback is wanted;
+read/write throughput cannot.
 
 **36 `Network` devices, nearly all junk.** The list is dominated by filter-driver
 pseudo-interfaces (`Wi-Fi-WFP Native MAC Layer LightWeight Filter-0000`,
@@ -52,6 +52,33 @@ one; filter interfaces must never reach the protocol.
 **This machine has 16 GB of RAM, not 32 GB.** `Total Memory` reports ~15.64 GB
 (13.2 used + 2.4 available). `PLAN.md`'s `"ramTotalMB": 32768` was an illustrative value;
 `ramTotalMB` must be read, never assumed.
+
+## On-die CPU sensors need PawnIO, not just elevation
+
+Running elevated made the disks appear but left `cpu.tempC` and `cpu.clockMHz` null and
+`cpu.powerW` at 0 W. Elevation was not the missing piece.
+
+LibreHardwareMonitorLib 0.9.6 no longer uses WinRing0. Its embedded resources are PawnIO
+modules — `LibreHardwareMonitor.Resources.PawnIo.IntelMSR.bin` is the one that reads this CPU
+— and the PawnIO driver is installed separately rather than shipped with the library. It is
+absent here: no `PawnIO` service, no `PawnIO.sys`, nothing in the uninstall registry.
+
+This matters because the host has **Memory Integrity (HVCI) enabled** along with the vulnerable
+driver blocklist, which is what blocks the old WinRing0 that most monitoring tools still carry.
+PawnIO is signed and HVCI-compatible, so the fix is to install it rather than to weaken the
+machine:
+
+```
+winget install namazso.PawnIO
+```
+
+`KernelDriver.DiagnoseMissingCpuSensors` now reports this in the dump header, so a null CPU
+temperature names its own cause instead of sending the reader back to check elevation.
+
+If PawnIO is ever unavailable, the driver-free fallbacks are the PDH counters
+`\Processor Information(_Total)\% Processor Performance` (× base MHz, for clock) and
+`\Thermal Zone Information(*)\Temperature` (Kelvin, for an approximate temperature).
+Package power has no driver-free equivalent and would stay null.
 
 ## The Optimus risk, as measured
 

@@ -42,15 +42,17 @@ internal static class SensorDump
         Console.WriteLine($"Host: {Environment.MachineName}    OS: {Environment.OSVersion.VersionString}");
         Console.WriteLine();
 
-        if (Elevation.IsElevated)
+        Console.WriteLine($"Elevation: {(Elevation.IsElevated ? "administrator" : "NOT administrator — physical disks will not appear")}");
+        Console.WriteLine($"PawnIO:    {(KernelDriver.IsPawnIoInstalled ? "installed" : "NOT installed")}");
+
+        string? problem = KernelDriver.DiagnoseMissingCpuSensors();
+        if (problem is not null)
         {
-            Console.WriteLine("Elevation: administrator.");
-        }
-        else
-        {
-            Console.WriteLine("Elevation: NOT administrator — the kernel driver will not load, so CPU");
-            Console.WriteLine("           temperature and package power read null and physical disks do not");
-            Console.WriteLine("           appear at all. Re-run elevated before concluding a sensor is missing.");
+            Console.WriteLine();
+            foreach (string line in Wrap(problem, 78))
+            {
+                Console.WriteLine($"  {line}");
+            }
         }
 
         var computer = new Computer
@@ -157,6 +159,29 @@ internal static class SensorDump
     }
 
     private static string Pad(string text, int width = 16) => text.PadRight(width);
+
+    private static IEnumerable<string> Wrap(string text, int width)
+    {
+        var line = new List<string>();
+        int length = 0;
+        foreach (string word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (line.Count > 0 && length + 1 + word.Length > width)
+            {
+                yield return string.Join(' ', line);
+                line.Clear();
+                length = 0;
+            }
+
+            line.Add(word);
+            length += (length == 0 ? 0 : 1) + word.Length;
+        }
+
+        if (line.Count > 0)
+        {
+            yield return string.Join(' ', line);
+        }
+    }
 
     private static void PrintHardware(IHardware hardware, int indent)
     {
