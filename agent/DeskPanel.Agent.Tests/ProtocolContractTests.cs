@@ -51,7 +51,13 @@ public class ProtocolContractTests
     private static Snap SampleSnap(GpuSnap gpu, CpuSnap? cpu = null) =>
         new(
             T: 1764380000,
-            Cpu: cpu ?? new CpuSnap(15.22, [26.47, 0, 25], 88, 3723.775, 37.213),
+            Cpu: cpu ?? new CpuSnap(
+                15.22,
+                [26.47, 0, 25],
+                [new CoreSnap("P-Core #1", 3723.775, 88), new CoreSnap("E-Core #1", 2800, 81)],
+                88,
+                3723.775,
+                37.213),
             Gpu: gpu,
             Ram: new RamSnap(13812),
             Disks: [new DiskSnap("C:", 0, 120000, 71)],
@@ -115,7 +121,7 @@ public class ProtocolContractTests
         // No MSR driver, no disks, first network sample: everything optional is null.
         var snap = new Snap(
             T: 1764380180,
-            Cpu: new CpuSnap(15.22, [], null, null, null),
+            Cpu: new CpuSnap(15.22, [], [], null, null, null),
             Gpu: GpuSnap.Asleep(),
             Ram: new RamSnap(null),
             Disks: [],
@@ -132,7 +138,7 @@ public class ProtocolContractTests
         // backstop that makes a regression loud.
         var snap = SampleSnap(
             GpuSnap.Active(41, 58, 2100, 45, 1800),
-            new CpuSnap(15.22, [], 88, 3723.775, 0));
+            new CpuSnap(15.22, [], [], 88, 3723.775, 0));
 
         AssertInvalid(ProtocolJson.Serialize(snap));
     }
@@ -154,6 +160,33 @@ public class ProtocolContractTests
     public void Loads_are_clamped_into_the_range_the_contract_allows(double raw, double expected)
     {
         Assert.Equal(expected, Readings.Percent(raw));
+    }
+
+    [Fact]
+    public void Per_core_detail_matches_the_schema()
+    {
+        string json = ProtocolJson.Serialize(SampleSnap(GpuSnap.Active(41, 58, 2100, 45, 1800)));
+
+        AssertValid(json);
+
+        using JsonDocument doc = JsonDocument.Parse(json);
+        JsonElement cores = doc.RootElement.GetProperty("cpu").GetProperty("cores");
+        Assert.Equal(2, cores.GetArrayLength());
+        Assert.Equal("P-Core #1", cores[0].GetProperty("name").GetString());
+
+        // No per-core power: the package figure is the only measured one, and splitting it
+        // would publish a number nothing reported.
+        Assert.False(cores[0].TryGetProperty("powerW", out _));
+    }
+
+    [Fact]
+    public void A_machine_without_the_msr_driver_reports_no_cores_rather_than_fabricated_ones()
+    {
+        var snap = SampleSnap(
+            GpuSnap.Active(41, 58, 2100, 45, 1800),
+            new CpuSnap(15.22, [], [], null, null, null));
+
+        AssertValid(ProtocolJson.Serialize(snap));
     }
 
     [Fact]

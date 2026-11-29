@@ -76,7 +76,9 @@ Unknown fields must be ignored by both sides so v1.x can add fields without brea
 {
   "type": "snap",
   "t": 1764380000,
-  "cpu":  { "load": 23.4, "perCore": [12.0, 48.1], "tempC": 61, "clockMHz": 3900, "powerW": 28 },
+  "cpu":  { "load": 23.4, "perCore": [12.0, 48.1],
+            "cores": [ { "name": "P-Core #1", "clockMHz": 4800, "tempC": 78 } ],
+            "tempC": 61, "clockMHz": 3900, "powerW": 28 },
   "gpu":  { "state": "active", "load": 41, "tempC": 58, "vramUsedMB": 2100, "powerW": 45, "clockMHz": 1800 },
   "ram":  { "usedMB": 14200 },
   "disks": [ { "name": "C:", "readBps": 0, "writeBps": 120000, "usedPct": 71 } ],
@@ -88,6 +90,21 @@ Unknown fields must be ignored by both sides so v1.x can add fields without brea
 
 `gpu.state` is `"active"` or `"asleep"`. An asleep GPU reports `null` for every other GPU field;
 it must not report zeroes, which would be indistinguishable from a GPU that is awake and idle.
+
+### Cores
+
+`cpu.perCore` is load per *logical processor* — twenty entries on a 14-core i7-13800H, because
+the P-cores are hyper-threaded. `cpu.cores` is one entry per *physical core*, fourteen on the
+same chip, carrying the clock and temperature that core reports.
+
+**There is deliberately no per-core power.** This hardware exposes power only for the whole
+package (`CPU Package`, `CPU Cores`, `CPU Memory`, `CPU Platform`); nothing reports what an
+individual core is drawing. Dividing the package figure by core count would produce a number
+that looks measured and is not, so the protocol omits it and the app shows package power
+instead. `cpu.powerW` remains the only power reading.
+
+`cores` may be empty: per-core clocks and temperatures come from the MSR driver, so a machine
+without it reports an empty array rather than fabricated entries.
 
 ## Nullability
 

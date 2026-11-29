@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -21,6 +22,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.deskpanel.app.model.MetricsViewModel
 import dev.deskpanel.app.net.ConnState
+import dev.deskpanel.app.ui.CpuScreen
 import dev.deskpanel.app.ui.Dashboard
 import dev.deskpanel.app.ui.PanelShift
 import kotlinx.coroutines.delay
@@ -41,18 +43,36 @@ class MainActivity : ComponentActivity() {
             val cpuLoadDisplay by model.cpuLoadDisplay.collectAsState()
             val revision by model.revision.collectAsState()
             val stale by model.stale.collectAsState()
+            val peakClockMHz by model.peakClockMHz.collectAsState()
 
             KeepScreenOn(enabled = state is ConnState.Live)
             Dim(dimmed = stale)
 
-            Dashboard(
-                state = state,
-                snapshot = snapshot,
-                histories = model.histories,
-                revision = revision,
-                cpuLoadDisplay = cpuLoadDisplay,
-                shift = rememberBurnInShift(),
-            )
+            // Survives rotation, so turning the phone while looking at the cores does not
+            // throw you back to the dashboard.
+            var showCpu by rememberSaveable { mutableStateOf(false) }
+
+            val live = state as? ConnState.Live
+            val currentSnap = snapshot
+
+            if (showCpu && live != null && currentSnap != null) {
+                CpuScreen(
+                    hello = live.hello,
+                    snap = currentSnap,
+                    peakClockMHz = peakClockMHz,
+                    onBack = { showCpu = false },
+                )
+            } else {
+                Dashboard(
+                    state = state,
+                    snapshot = snapshot,
+                    histories = model.histories,
+                    revision = revision,
+                    cpuLoadDisplay = cpuLoadDisplay,
+                    shift = rememberBurnInShift(),
+                    onCpuClick = { showCpu = true },
+                )
+            }
         }
     }
 

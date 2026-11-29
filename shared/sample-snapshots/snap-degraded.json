@@ -4,6 +4,7 @@
   "cpu": {
     "load": 15.22,
     "perCore": [],
+    "cores": [],
     "tempC": null,
     "clockMHz": null,
     "powerW": null
@@ -16,7 +17,12 @@
     "powerW": 3.779,
     "clockMHz": 210
   },
-  "ram": { "usedMB": 13812 },
+  "ram": {
+    "usedMB": 13812
+  },
   "disks": [],
-  "net": { "downBps": null, "upBps": null }
+  "net": {
+    "downBps": null,
+    "upBps": null
+  }
 }

@@ -7,7 +7,7 @@ public class SnapshotHubTests
 {
     private static Snap SnapAt(long t) =>
         new(t,
-            new CpuSnap(0, [], null, null, null),
+            new CpuSnap(0, [], [], null, null, null),
             GpuSnap.Asleep(),
             new RamSnap(null),
             [],

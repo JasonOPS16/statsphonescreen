@@ -67,7 +67,7 @@
         },
         "cpu": {
           "type": "object",
-          "required": ["load", "perCore", "tempC", "clockMHz", "powerW"],
+          "required": ["load", "perCore", "cores", "tempC", "clockMHz", "powerW"],
           "additionalProperties": false,
           "properties": {
             "load": { "$ref": "#/$defs/percent" },
@@ -75,6 +75,20 @@
               "type": "array",
               "description": "Per-logical-processor load. May be empty; entries may be null.",
               "items": { "$ref": "#/$defs/percent" }
+            },
+            "cores": {
+              "type": "array",
+              "description": "One entry per physical core, in the order the CPU reports them. May be empty when the MSR driver is unavailable. There is deliberately no per-core power: this hardware reports power only for the whole package, and a divided-up figure would be invented rather than measured.",
+              "items": {
+                "type": "object",
+                "required": ["name", "clockMHz", "tempC"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": { "type": "string", "minLength": 1 },
+                  "clockMHz": { "type": ["number", "null"], "minimum": 0 },
+                  "tempC": { "type": ["number", "null"] }
+                }
+              }
             },
             "tempC": { "type": ["number", "null"] },
             "clockMHz": { "type": ["number", "null"], "minimum": 0 },

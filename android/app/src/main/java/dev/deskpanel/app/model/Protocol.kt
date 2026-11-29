@@ -56,10 +56,22 @@ data class Snap(
     val net: NetSnap,
 ) : Message
 
+/**
+ * One physical core. No power field: this hardware reports power for the whole package only,
+ * and a package figure split by core count would look measured without being so.
+ */
+@Serializable
+data class CoreSnap(
+    val name: String,
+    val clockMHz: Double? = null,
+    val tempC: Double? = null,
+)
+
 @Serializable
 data class CpuSnap(
     val load: Double? = null,
     val perCore: List<Double?> = emptyList(),
+    val cores: List<CoreSnap> = emptyList(),
     val tempC: Double? = null,
     val clockMHz: Double? = null,
     val powerW: Double? = null,

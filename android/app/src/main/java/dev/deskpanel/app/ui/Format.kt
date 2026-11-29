@@ -20,6 +20,10 @@ fun formatClock(mhz: Double?): String = when {
     else -> String.format(Locale.US, "%.0f MHz", mhz)
 }
 
+/** Just the number, for a dial that already carries its unit underneath. */
+fun formatGhzNumber(mhz: Double): String =
+    String.format(Locale.US, "%.1f", mhz / 1000)
+
 fun formatMegabytes(mb: Double?): String = when {
     mb == null -> NO_VALUE
     mb >= 1024 -> String.format(Locale.US, "%.1f GB", mb / 1024)

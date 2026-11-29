@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlin.math.ceil
 
 /**
  * A fixed-size window of recent values for one metric.
@@ -159,6 +160,16 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     private val _stale = MutableStateFlow(false)
     val stale: StateFlow<Boolean> = _stale.asStateFlow()
 
+    /**
+     * The scale the core dials sweep against: the fastest clock seen this session, rounded up
+     * to the next half gigahertz and never below a sane floor.
+     *
+     * Self-calibrating on purpose. A hard-coded turbo figure would be wrong on any other
+     * machine, and the protocol does not carry one.
+     */
+    private val _peakClockMHz = MutableStateFlow(DIAL_FLOOR_MHZ)
+    val peakClockMHz: StateFlow<Double> = _peakClockMHz.asStateFlow()
+
     private var lastDataAt = 0L
 
     init {
@@ -171,6 +182,11 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
                     _revision.value = _revision.value + 1
                     lastDataAt = SystemClock.elapsedRealtime()
                     _stale.value = false
+
+                    val fastest = snap.cpu.cores.mapNotNull { it.clockMHz }.maxOrNull()
+                    if (fastest != null && fastest > _peakClockMHz.value) {
+                        _peakClockMHz.value = ceil(fastest / DIAL_STEP_MHZ) * DIAL_STEP_MHZ
+                    }
                 }
             }
         }
@@ -212,5 +228,8 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
 
         const val STALE_AFTER_MS = 5 * 60 * 1000L
         const val STALE_CHECK_MS = 10_000L
+
+        const val DIAL_FLOOR_MHZ = 4_000.0
+        const val DIAL_STEP_MHZ = 500.0
     }
 }

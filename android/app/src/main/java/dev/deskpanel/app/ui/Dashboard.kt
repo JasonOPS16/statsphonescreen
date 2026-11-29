@@ -1,6 +1,7 @@
 package dev.deskpanel.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,6 +63,7 @@ private data class Pane(
     val range: ClosedFloatingPointRange<Double>?,
     val dimmed: Boolean = false,
     val perCore: List<Double?>? = null,
+    val onClick: (() -> Unit)? = null,
 )
 
 @Composable
@@ -72,6 +74,7 @@ fun Dashboard(
     revision: Int,
     cpuLoadDisplay: Double? = null,
     shift: PanelShift = PanelShift.None,
+    onCpuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -88,7 +91,7 @@ fun Dashboard(
                 if (snapshot == null) {
                     Message("Connected", "waiting for the first reading")
                 } else {
-                    Panels(state.hello, snapshot, histories, revision, cpuLoadDisplay)
+                    Panels(state.hello, snapshot, histories, revision, cpuLoadDisplay, onCpuClick)
                 }
 
             is ConnState.Waiting -> Message(
@@ -140,6 +143,7 @@ private fun Panels(
     histories: MetricHistories,
     revision: Int,
     cpuLoadDisplay: Double?,
+    onCpuClick: (() -> Unit)?,
 ) {
     // The ring buffers are mutated in place rather than replaced, so reading revision here
     // is what ties a new snapshot to a recomposition.
@@ -163,6 +167,7 @@ private fun Panels(
                 color = CpuColor,
                 range = percentRange,
                 perCore = snap.cpu.perCore.takeIf { it.isNotEmpty() },
+                onClick = onCpuClick,
             ),
         )
 
@@ -273,9 +278,22 @@ private fun Tile(pane: Pane, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .background(TileBackground, RoundedCornerShape(10.dp))
+            .let { if (pane.onClick != null) it.clickable(onClick = pane.onClick) else it }
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(pane.label, color = Label, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(pane.label, color = Label, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+            if (pane.onClick != null) {
+                // A quiet hint that the tile opens something, without a button competing
+                // with the reading for attention.
+                Text(
+                    "  ›",
+                    color = Label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
 
         Row(verticalAlignment = Alignment.Bottom) {
             Text(

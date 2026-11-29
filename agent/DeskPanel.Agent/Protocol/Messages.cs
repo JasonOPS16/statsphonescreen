@@ -39,9 +39,21 @@ public sealed record Hello(
     public int V => ProtocolVersion.Current;
 }
 
+/// <summary>
+/// One physical core.
+///
+/// There is no power here on purpose: this hardware reports power for the whole package only,
+/// and a package figure divided by core count would look measured without being so.
+/// </summary>
+public sealed record CoreSnap(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("clockMHz")] double? ClockMHz,
+    [property: JsonPropertyName("tempC")] double? TempC);
+
 public sealed record CpuSnap(
     [property: JsonPropertyName("load")] double? Load,
     [property: JsonPropertyName("perCore")] IReadOnlyList<double?> PerCore,
+    [property: JsonPropertyName("cores")] IReadOnlyList<CoreSnap> Cores,
     [property: JsonPropertyName("tempC")] double? TempC,
     [property: JsonPropertyName("clockMHz")] double? ClockMHz,
     [property: JsonPropertyName("powerW")] double? PowerW);

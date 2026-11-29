@@ -166,6 +166,7 @@ public sealed class SensorSampler(SnapshotHub hub, ILogger<SensorSampler> logger
             Readings.Percent(SensorMap.Pick(
                 hardware, HardwareType.Cpu, SensorType.Load, "CPU Total", "Total")?.Value),
             perCore,
+            BuildCores(cpu),
             SensorMap.Pick(
                 hardware, HardwareType.Cpu, SensorType.Temperature,
                 "CPU Package", "Package", "Core Average", "Core Max")?.Value,
@@ -183,6 +184,37 @@ public sealed class SensorSampler(SnapshotHub hub, ILogger<SensorSampler> logger
                 .Where(s => s.SensorType == SensorType.Clock &&
                             s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase))
                 .Select(s => (double?)s.Value);
+
+    /// <summary>
+    /// One entry per physical core, pairing each core's clock with the temperature sensor of
+    /// the same name.
+    ///
+    /// Matching on the exact name matters: alongside "P-Core #1" the CPU also reports
+    /// "P-Core #1 Distance to TjMax", which a prefix match would pick up and publish as the
+    /// core's temperature.
+    /// </summary>
+    private static IReadOnlyList<CoreSnap> BuildCores(IHardware? cpu)
+    {
+        if (cpu is null)
+        {
+            return [];
+        }
+
+        Dictionary<string, ISensor> temperatures = cpu.Sensors
+            .Where(s => s.SensorType == SensorType.Temperature)
+            .GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        return cpu.Sensors
+            .Where(s => s.SensorType == SensorType.Clock &&
+                        s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(s => s.Index)
+            .Select(clock => new CoreSnap(
+                clock.Name,
+                clock.Value,
+                temperatures.TryGetValue(clock.Name, out ISensor? temp) ? temp.Value : null))
+            .ToList();
+    }
 
     private static double? PackagePowerSensor(IEnumerable<IHardware> hardware) =>
         SensorMap.Pick(hardware, HardwareType.Cpu, SensorType.Power, "CPU Package", "Package")?.Value;

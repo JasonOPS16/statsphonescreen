@@ -3,7 +3,100 @@
   "t": 1764380060,
   "cpu": {
     "load": 97.8,
-    "perCore": [100, 98.4, 100, 95.2, 100, 99.1, 100, 97.6, 93.8, 100, 96.4, 99.2, 100, 94.7, 100, 98.9, 100, 97.1, 95.6, 100],
+    "perCore": [
+      100,
+      98.4,
+      100,
+      95.2,
+      100,
+      99.1,
+      100,
+      97.6,
+      93.8,
+      100,
+      96.4,
+      99.2,
+      100,
+      94.7,
+      100,
+      98.9,
+      100,
+      97.1,
+      95.6,
+      100
+    ],
+    "cores": [
+      {
+        "name": "P-Core #1",
+        "clockMHz": 4650.0,
+        "tempC": 99
+      },
+      {
+        "name": "P-Core #2",
+        "clockMHz": 4650.0,
+        "tempC": 99
+      },
+      {
+        "name": "P-Core #3",
+        "clockMHz": 4650.0,
+        "tempC": 99
+      },
+      {
+        "name": "P-Core #4",
+        "clockMHz": 4650.0,
+        "tempC": 99
+      },
+      {
+        "name": "P-Core #5",
+        "clockMHz": 4650.0,
+        "tempC": 99
+      },
+      {
+        "name": "P-Core #6",
+        "clockMHz": 4650.0,
+        "tempC": 99
+      },
+      {
+        "name": "E-Core #1",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      },
+      {
+        "name": "E-Core #2",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      },
+      {
+        "name": "E-Core #3",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      },
+      {
+        "name": "E-Core #4",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      },
+      {
+        "name": "E-Core #5",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      },
+      {
+        "name": "E-Core #6",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      },
+      {
+        "name": "E-Core #7",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      },
+      {
+        "name": "E-Core #8",
+        "clockMHz": 3400.0,
+        "tempC": 94
+      }
+    ],
     "tempC": 99,
     "clockMHz": 4650,
     "powerW": 78.4
@@ -16,10 +109,25 @@
     "powerW": 102.6,
     "clockMHz": 2130
   },
-  "ram": { "usedMB": 15104 },
+  "ram": {
+    "usedMB": 15104
+  },
   "disks": [
-    { "name": "C:", "readBps": 412000000, "writeBps": 88000000, "usedPct": 71.2 },
-    { "name": "D:", "readBps": 0, "writeBps": 0, "usedPct": 12.5 }
+    {
+      "name": "C:",
+      "readBps": 412000000,
+      "writeBps": 88000000,
+      "usedPct": 71.2
+    },
+    {
+      "name": "D:",
+      "readBps": 0,
+      "writeBps": 0,
+      "usedPct": 12.5
+    }
   ],
-  "net": { "downBps": 118000000, "upBps": 4200000 }
+  "net": {
+    "downBps": 118000000,
+    "upBps": 4200000
+  }
 }
