@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,7 +25,6 @@ import dev.deskpanel.app.model.CoreSnap
 
 /** The blue of the rev-counter sweep, and the unlit track behind it. */
 private val DialColor = Color(0xFF29B6F6)
-private val DialHot = Color(0xFFFFB74D)
 private val DialTrack = Color(0xFF1A1A1A)
 private val DialLabel = Color(0xFF8A8A8A)
 private val DialValue = Color(0xFFF2F2F2)
@@ -35,16 +33,14 @@ private val DialValue = Color(0xFFF2F2F2)
 private const val START_ANGLE = 135f
 private const val SWEEP_ANGLE = 270f
 
-/** Above this the sweep turns amber; the core is running hot rather than merely fast. */
-private const val HOT_C = 90.0
-
 /**
  * One core as a rev counter.
  *
- * The ring fills clockwise with the core's clock, the centre carries the figure in GHz, and
- * the core's name and temperature sit outside the ring. There is no wattage here because the
- * hardware does not report power per core — only for the whole package, which the screen
- * header shows instead.
+ * The ring fills clockwise with the core's clock and the centre carries the figure in GHz.
+ * Nothing else: this hardware reports power only for the whole package, and showing a
+ * temperature per core while power could only ever be a package figure made the dials read
+ * as if the two belonged together. Package temperature and power sit in the screen header,
+ * where they are honest about their scope.
  */
 @Composable
 fun CoreDial(
@@ -56,9 +52,6 @@ fun CoreDial(
     val fraction = core.clockMHz
         ?.let { (it / maxClockMHz).coerceIn(0.0, 1.0).toFloat() }
         ?: 0f
-
-    val hot = (core.tempC ?: 0.0) >= HOT_C
-    val sweepColor = if (hot) DialHot else DialColor
 
     Column(
         modifier = modifier,
@@ -79,7 +72,6 @@ fun CoreDial(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val stroke = size.minDimension * 0.10f
-                val inset = stroke / 2f
                 val arcSize = Size(size.minDimension - stroke, size.minDimension - stroke)
                 val topLeft = Offset(
                     (size.width - arcSize.width) / 2f,
@@ -100,7 +92,7 @@ fun CoreDial(
                 // that looks like a measured idle.
                 if (core.clockMHz != null) {
                     drawArc(
-                        color = sweepColor,
+                        color = DialColor,
                         startAngle = START_ANGLE,
                         sweepAngle = SWEEP_ANGLE * fraction,
                         useCenter = false,
@@ -109,8 +101,6 @@ fun CoreDial(
                         style = Stroke(width = stroke, cap = StrokeCap.Round),
                     )
                 }
-
-                if (inset < 0) return@Canvas
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -124,13 +114,5 @@ fun CoreDial(
                 Text("GHz", color = DialLabel, fontSize = 8.sp)
             }
         }
-
-        Text(
-            formatTemp(core.tempC),
-            color = if (hot) DialHot else DialLabel,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace,
-            modifier = Modifier.padding(top = 1.dp),
-        )
     }
 }
