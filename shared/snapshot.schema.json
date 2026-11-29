@@ -1,0 +1,164 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/JasonOPS16/statsphonescreen/shared/snapshot.schema.json",
+  "title": "DeskPanel protocol v1",
+  "description": "Messages sent by the DeskPanel agent over ws://127.0.0.1:8765/ws. The agent only sends; the app sends nothing. Any measurement may be null; see protocol.md.",
+  "oneOf": [
+    { "$ref": "#/$defs/hello" },
+    { "$ref": "#/$defs/snap" }
+  ],
+  "$defs": {
+    "hello": {
+      "type": "object",
+      "description": "Sent once, immediately after the handshake.",
+      "required": ["type", "v", "host", "cpu", "gpu", "ramTotalMB", "disks"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "hello" },
+        "v": {
+          "type": "integer",
+          "const": 1,
+          "description": "Protocol major version. The app refuses a version it does not implement."
+        },
+        "host": { "type": "string", "minLength": 1 },
+        "cpu": {
+          "type": "object",
+          "required": ["name", "cores", "threads"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": ["string", "null"] },
+            "cores": { "type": ["integer", "null"], "minimum": 1 },
+            "threads": { "type": ["integer", "null"], "minimum": 1 }
+          }
+        },
+        "gpu": {
+          "type": "object",
+          "required": ["name", "vramTotalMB"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": ["string", "null"] },
+            "vramTotalMB": { "type": ["number", "null"], "minimum": 0 }
+          }
+        },
+        "ramTotalMB": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "description": "Physical RAM, read from the machine. Never assumed."
+        },
+        "disks": {
+          "type": "array",
+          "description": "Disk names, in the same order as snap.disks. May be empty.",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+
+    "snap": {
+      "type": "object",
+      "description": "Sent every second after hello.",
+      "required": ["type", "t", "cpu", "gpu", "ram", "disks", "net"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "const": "snap" },
+        "t": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Unix seconds, UTC."
+        },
+        "cpu": {
+          "type": "object",
+          "required": ["load", "perCore", "tempC", "clockMHz", "powerW"],
+          "additionalProperties": false,
+          "properties": {
+            "load": { "$ref": "#/$defs/percent" },
+            "perCore": {
+              "type": "array",
+              "description": "Per-logical-processor load. May be empty; entries may be null.",
+              "items": { "$ref": "#/$defs/percent" }
+            },
+            "tempC": { "type": ["number", "null"] },
+            "clockMHz": { "type": ["number", "null"], "minimum": 0 },
+            "powerW": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "Null when the MSR driver is unavailable. 0 is invalid on purpose: a running CPU package never draws zero, and an unreadable sensor reports a plausible 0 W that must be turned into null before it reaches the wire."
+            }
+          }
+        },
+        "gpu": {
+          "type": "object",
+          "required": ["state", "load", "tempC", "vramUsedMB", "powerW", "clockMHz"],
+          "additionalProperties": false,
+          "properties": {
+            "state": {
+              "enum": ["active", "asleep"],
+              "description": "Structural, never null. An asleep GPU reports null for every other field here, never zeroes."
+            },
+            "load": { "$ref": "#/$defs/percent" },
+            "tempC": { "type": ["number", "null"] },
+            "vramUsedMB": { "type": ["number", "null"], "minimum": 0 },
+            "powerW": { "type": ["number", "null"], "minimum": 0 },
+            "clockMHz": { "type": ["number", "null"], "minimum": 0 }
+          },
+          "if": { "properties": { "state": { "const": "asleep" } } },
+          "then": {
+            "properties": {
+              "load": { "type": "null" },
+              "tempC": { "type": "null" },
+              "vramUsedMB": { "type": "null" },
+              "powerW": { "type": "null" },
+              "clockMHz": { "type": "null" }
+            }
+          }
+        },
+        "ram": {
+          "type": "object",
+          "required": ["usedMB"],
+          "additionalProperties": false,
+          "properties": {
+            "usedMB": {
+              "type": ["number", "null"],
+              "minimum": 0,
+              "description": "Physical RAM in use, not including the page file."
+            }
+          }
+        },
+        "disks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "readBps", "writeBps", "usedPct"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "readBps": { "$ref": "#/$defs/bytesPerSecond" },
+              "writeBps": { "$ref": "#/$defs/bytesPerSecond" },
+              "usedPct": { "$ref": "#/$defs/percent" }
+            }
+          }
+        },
+        "net": {
+          "type": "object",
+          "required": ["downBps", "upBps"],
+          "additionalProperties": false,
+          "properties": {
+            "downBps": { "$ref": "#/$defs/bytesPerSecond" },
+            "upBps": { "$ref": "#/$defs/bytesPerSecond" }
+          }
+        }
+      }
+    },
+
+    "percent": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "maximum": 100
+    },
+
+    "bytesPerSecond": {
+      "type": ["number", "null"],
+      "minimum": 0,
+      "description": "Null on the first sample, when there is nothing to difference against, and on counter wraparound."
+    }
+  }
+}

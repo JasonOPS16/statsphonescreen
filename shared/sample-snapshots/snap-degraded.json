@@ -1,0 +1,22 @@
+{
+  "type": "snap",
+  "t": 1764380180,
+  "cpu": {
+    "load": 15.22,
+    "perCore": [],
+    "tempC": null,
+    "clockMHz": null,
+    "powerW": null
+  },
+  "gpu": {
+    "state": "active",
+    "load": 0,
+    "tempC": 61,
+    "vramUsedMB": 242,
+    "powerW": 3.779,
+    "clockMHz": 210
+  },
+  "ram": { "usedMB": 13812 },
+  "disks": [],
+  "net": { "downBps": null, "upBps": null }
+}

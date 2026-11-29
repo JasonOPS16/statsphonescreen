@@ -1,0 +1,9 @@
+{
+  "type": "hello",
+  "v": 1,
+  "host": "JASONS-LAPTOP",
+  "cpu": { "name": "13th Gen Intel Core i7-13800H", "cores": 14, "threads": 20 },
+  "gpu": { "name": "NVIDIA GeForce RTX 4070 Laptop GPU", "vramTotalMB": 8188 },
+  "ramTotalMB": 15641,
+  "disks": ["C:", "D:"]
+}

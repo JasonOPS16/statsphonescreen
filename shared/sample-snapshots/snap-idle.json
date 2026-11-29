@@ -1,0 +1,25 @@
+{
+  "type": "snap",
+  "t": 1764380000,
+  "cpu": {
+    "load": 15.22,
+    "perCore": [26.47, 0, 25, 2.94, 29.41, 0, 0, 33.82, 8.82, 2.94, 0, 8.82, 17.65, 5.88, 8.82, 4.41, 23.53, 0, 1.47, 45.59],
+    "tempC": 88,
+    "clockMHz": 3723.775,
+    "powerW": 37.213
+  },
+  "gpu": {
+    "state": "active",
+    "load": 0,
+    "tempC": 61,
+    "vramUsedMB": 242,
+    "powerW": 3.779,
+    "clockMHz": 210
+  },
+  "ram": { "usedMB": 13812 },
+  "disks": [
+    { "name": "C:", "readBps": 0, "writeBps": 120000, "usedPct": 71 },
+    { "name": "D:", "readBps": 0, "writeBps": 0, "usedPct": 12.5 }
+  ],
+  "net": { "downBps": 840000, "upBps": 52000 }
+}
