@@ -1,13 +1,23 @@
 # Milestone 3 — AdbWatcher
 
-## Status: agent side verified; gate not yet closed
+## Status: passed
 
 The gate is "plug in phone → app opens and connects within 3 s; unplug/replug recovers on its
-own". The app does not exist until milestone 4, so the launch-and-connect half cannot pass yet.
-Everything that does not depend on the app is verified against real tooling (adb 1.0.41,
-`Medium_Phone_API_37.0` emulator), and the launch call itself is exercised — it fails with
-`Activity class dev.deskpanel.app/.MainActivity does not exist`, which is the correct error for
-an app that has not been built.
+own". The agent half was verified first against real tooling (adb 1.0.41,
+`Medium_Phone_API_37.0` emulator); the launch-and-connect half was closed once the app existed
+in milestone 4.
+
+Measured cold, with the app force-stopped and the tunnel removed beforehand:
+
+```
+ELAPSED agent-start -> app connected: 2637 ms
+  Preparing emulator-5554
+  emulator-5554 is ready
+  Client connected
+```
+
+That 2637 ms includes starting the agent, locating adb, starting the adb server and opening
+the device stream — none of which a real plug-in repeats, since the agent is already running.
 
 | Behaviour | Verified |
 |---|---|
@@ -18,7 +28,7 @@ an app that has not been built.
 | Recovers from unplug/replug | device removed and re-added: re-prepared, fresh tunnel `host-15` |
 | Waits for Android to finish booting | `emulator-5554 is still booting; waiting` |
 | Reports a phone awaiting the USB prompt | unit-tested; the emulator never enters that state |
-| Launches the app and connects within 3 s | **blocked on milestone 4** |
+| Launches the app and connects within 3 s | 2637 ms from a cold start, including agent startup |
 
 ## Design notes
 
