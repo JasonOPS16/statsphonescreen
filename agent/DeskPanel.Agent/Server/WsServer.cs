@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Text;
 using System.Threading.Channels;
+using DeskPanel.Agent.Adb;
 using DeskPanel.Agent.Protocol;
 using DeskPanel.Agent.Sensors;
 using Microsoft.AspNetCore.Builder;
@@ -24,6 +25,9 @@ public static class WsServer
 {
     public const int Port = 8765;
 
+    /// <summary>The activity adb launches. Must match the Android app's manifest.</summary>
+    public const string AppComponent = "dev.deskpanel.app/.MainActivity";
+
     public static WebApplication Build(string token)
     {
         var builder = WebApplication.CreateSlimBuilder();
@@ -39,6 +43,13 @@ public static class WsServer
 
         builder.Services.AddSingleton<SnapshotHub>();
         builder.Services.AddHostedService<SensorSampler>();
+
+        builder.Services.AddSingleton<AdbLocator>();
+        builder.Services.AddHostedService(services => new AdbWatcher(
+            services.GetRequiredService<AdbLocator>(),
+            AppComponent,
+            token,
+            services.GetRequiredService<ILogger<AdbWatcher>>()));
 
         WebApplication app = builder.Build();
         app.UseWebSockets();
