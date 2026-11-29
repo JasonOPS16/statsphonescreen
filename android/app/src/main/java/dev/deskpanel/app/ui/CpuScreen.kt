@@ -31,16 +31,15 @@ private val HeaderValue = Color(0xFFF2F2F2)
 /**
  * Every core as its own rev counter.
  *
- * Reached by tapping the CPU tile, and left by tapping anywhere. The dial scale is shared
- * across all cores so they can be compared at a glance, and it is driven by the fastest clock
- * seen this session rather than a hard-coded turbo figure, which would be wrong on any other
- * machine.
+ * Reached by tapping the CPU tile, and left by tapping anywhere. Each ring sweeps with that
+ * core's utilisation against a fixed 0..100, so the dials are directly comparable and a
+ * half-swept ring means the same thing on every core.
  */
 @Composable
 fun CpuScreen(
     hello: Hello,
     snap: Snap,
-    peakClockMHz: Double,
+    coreLoads: Map<String, Double?>,
     coreClocks: Map<String, Double?>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -53,7 +52,7 @@ fun CpuScreen(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Header(hello, snap, peakClockMHz)
+        Header(hello, snap)
 
         if (snap.cpu.cores.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -86,10 +85,10 @@ fun CpuScreen(
                         row.forEach { core ->
                             CoreDial(
                                 name = core.name,
-                                // Falls back to the raw reading for the first tick, before
-                                // there is anything to average.
+                                // Falls back to the raw readings for the first tick,
+                                // before there is anything to average.
+                                loadPercent = coreLoads[core.name] ?: core.load,
                                 clockMHz = coreClocks[core.name] ?: core.clockMHz,
-                                maxClockMHz = peakClockMHz,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )
                         }
@@ -104,7 +103,7 @@ fun CpuScreen(
 }
 
 @Composable
-private fun Header(hello: Hello, snap: Snap, peakClockMHz: Double) {
+private fun Header(hello: Hello, snap: Snap) {
     Column {
         Text(
             hello.cpu.name ?: "CPU",
@@ -119,7 +118,7 @@ private fun Header(hello: Hello, snap: Snap, peakClockMHz: Double) {
             // Package power, not per core: nothing on this hardware reports a single core's
             // draw, and a divided figure would be invented.
             Stat("PACKAGE POWER", formatWatts(snap.cpu.powerW))
-            Stat("SCALE", formatClock(peakClockMHz))
+            Stat("CLOCK", formatClock(snap.cpu.clockMHz))
         }
 
         Text(

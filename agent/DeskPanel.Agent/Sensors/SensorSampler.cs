@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
 using DeskPanel.Agent.Platform;
 using DeskPanel.Agent.Protocol;
 using DeskPanel.Agent.Server;
@@ -14,7 +16,7 @@ namespace DeskPanel.Agent.Sensors;
 /// WebSockets or adb, and hands finished snapshots to <see cref="SnapshotHub"/>. That is what
 /// lets a Wi-Fi listener be added later without touching any of this.
 /// </summary>
-public sealed class SensorSampler(SnapshotHub hub, ILogger<SensorSampler> logger) : BackgroundService
+public sealed partial class SensorSampler(SnapshotHub hub, ILogger<SensorSampler> logger) : BackgroundService
 {
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
@@ -205,16 +207,65 @@ public sealed class SensorSampler(SnapshotHub hub, ILogger<SensorSampler> logger
             .GroupBy(s => s.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-        return cpu.Sensors
+        Dictionary<int, double> loads = CoreLoads(cpu);
+
+        List<ISensor> clocks = cpu.Sensors
             .Where(s => s.SensorType == SensorType.Clock &&
                         s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase))
             .OrderBy(s => s.Index)
-            .Select(clock => new CoreSnap(
+            .ToList();
+
+        // Clock sensors are named by core type ("P-Core #1", "E-Core #1") while load sensors
+        // are numbered straight through ("CPU Core #1" ... "CPU Core #14"), so the two cannot
+        // be matched by name. They are reported in the same order, so position is the link:
+        // the nth clock belongs to CPU Core #n.
+        return clocks
+            .Select((clock, index) => new CoreSnap(
                 clock.Name,
+                loads.TryGetValue(index + 1, out double load) ? Readings.Percent(load) : null,
                 clock.Value,
                 temperatures.TryGetValue(clock.Name, out ISensor? temp) ? temp.Value : null))
             .ToList();
     }
+
+    /// <summary>
+    /// Load per physical core, as the mean of that core's threads.
+    ///
+    /// A hyper-threaded core reports two logical processors. Averaging them keeps the per-core
+    /// figures summing to the package load the way <c>cpu.load</c> does; taking the higher
+    /// thread instead would make a half-busy core read as a fully loaded one.
+    /// </summary>
+    private static Dictionary<int, double> CoreLoads(IHardware cpu)
+    {
+        var threads = new Dictionary<int, List<double>>();
+
+        foreach (ISensor sensor in cpu.Sensors.Where(s => s.SensorType == SensorType.Load))
+        {
+            Match match = CoreLoadName().Match(sensor.Name);
+            if (!match.Success || sensor.Value is not float value)
+            {
+                continue;
+            }
+
+            int core = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            if (!threads.TryGetValue(core, out List<double>? list))
+            {
+                list = [];
+                threads[core] = list;
+            }
+
+            list.Add(value);
+        }
+
+        return threads.ToDictionary(pair => pair.Key, pair => pair.Value.Average());
+    }
+
+    /// <summary>
+    /// Matches "CPU Core #3" and "CPU Core #3 Thread #2", but not "CPU Core Max" or
+    /// "CPU Total", which are summaries rather than cores.
+    /// </summary>
+    [GeneratedRegex(@"^CPU Core #(\d+)(?: Thread #\d+)?$", RegexOptions.IgnoreCase)]
+    private static partial Regex CoreLoadName();
 
     private static double? PackagePowerSensor(IEnumerable<IHardware> hardware) =>
         SensorMap.Pick(hardware, HardwareType.Cpu, SensorType.Power, "CPU Package", "Package")?.Value;

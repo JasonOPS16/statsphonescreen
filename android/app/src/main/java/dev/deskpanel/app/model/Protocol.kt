@@ -63,6 +63,7 @@ data class Snap(
 @Serializable
 data class CoreSnap(
     val name: String,
+    val load: Double? = null,
     val clockMHz: Double? = null,
     val tempC: Double? = null,
 )

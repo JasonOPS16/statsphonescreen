@@ -47,6 +47,7 @@ public sealed record Hello(
 /// </summary>
 public sealed record CoreSnap(
     [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("load")] double? Load,
     [property: JsonPropertyName("clockMHz")] double? ClockMHz,
     [property: JsonPropertyName("tempC")] double? TempC);
 

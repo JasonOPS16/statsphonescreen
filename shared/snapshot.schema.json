@@ -81,10 +81,11 @@
               "description": "One entry per physical core, in the order the CPU reports them. May be empty when the MSR driver is unavailable. There is deliberately no per-core power: this hardware reports power only for the whole package, and a divided-up figure would be invented rather than measured.",
               "items": {
                 "type": "object",
-                "required": ["name", "clockMHz", "tempC"],
+                "required": ["name", "load", "clockMHz", "tempC"],
                 "additionalProperties": false,
                 "properties": {
                   "name": { "type": "string", "minLength": 1 },
+                  "load": { "$ref": "#/$defs/percent" },
                   "clockMHz": { "type": ["number", "null"], "minimum": 0 },
                   "tempC": { "type": ["number", "null"] }
                 }

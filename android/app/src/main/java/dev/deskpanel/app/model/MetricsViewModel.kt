@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlin.math.ceil
 
 /**
  * A fixed-size window of recent values for one metric.
@@ -101,6 +100,11 @@ class MetricHistories {
 
     fun coreClock(name: String): History = coreClocks.getOrPut(name) { History() }
 
+    /** Load history per physical core, same keys. */
+    private val coreLoads = mutableMapOf<String, History>()
+
+    fun coreLoad(name: String): History = coreLoads.getOrPut(name) { History() }
+
     fun record(snap: Snap) {
         cpuLoad.add(snap.cpu.load)
         cpuTemp.add(snap.cpu.tempC)
@@ -112,7 +116,10 @@ class MetricHistories {
         netDown.add(snap.net.downBps)
         netUp.add(snap.net.upBps)
 
-        snap.cpu.cores.forEach { core -> coreClock(core.name).add(core.clockMHz) }
+        snap.cpu.cores.forEach { core ->
+            coreClock(core.name).add(core.clockMHz)
+            coreLoad(core.name).add(core.load)
+        }
 
         snap.disks.forEach { disk ->
             // Null only when neither end could be read; a disk that is simply idle reports 0
@@ -168,16 +175,6 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     val stale: StateFlow<Boolean> = _stale.asStateFlow()
 
     /**
-     * The scale the core dials sweep against: the fastest clock seen this session, rounded up
-     * to the next half gigahertz and never below a sane floor.
-     *
-     * Self-calibrating on purpose. A hard-coded turbo figure would be wrong on any other
-     * machine, and the protocol does not carry one.
-     */
-    private val _peakClockMHz = MutableStateFlow(DIAL_FLOOR_MHZ)
-    val peakClockMHz: StateFlow<Double> = _peakClockMHz.asStateFlow()
-
-    /**
      * Each core's clock averaged over the last few seconds, keyed by core name.
      *
      * A core's clock swings between idle and boost from one second to the next as the
@@ -187,6 +184,10 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
      */
     private val _coreClockDisplay = MutableStateFlow<Map<String, Double?>>(emptyMap())
     val coreClockDisplay: StateFlow<Map<String, Double?>> = _coreClockDisplay.asStateFlow()
+
+    /** Each core's utilisation over the same window, which is what the dial ring sweeps. */
+    private val _coreLoadDisplay = MutableStateFlow<Map<String, Double?>>(emptyMap())
+    val coreLoadDisplay: StateFlow<Map<String, Double?>> = _coreLoadDisplay.asStateFlow()
 
     private var lastDataAt = 0L
 
@@ -205,11 +206,8 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
                         core.name to histories.coreClock(core.name).mean(CORE_SMOOTHING_SAMPLES)
                     }
 
-                    // The scale follows the measured peak, not the smoothed one, so a dial
-                    // never pegs at full sweep.
-                    val fastest = snap.cpu.cores.mapNotNull { it.clockMHz }.maxOrNull()
-                    if (fastest != null && fastest > _peakClockMHz.value) {
-                        _peakClockMHz.value = ceil(fastest / DIAL_STEP_MHZ) * DIAL_STEP_MHZ
+                    _coreLoadDisplay.value = snap.cpu.cores.associate { core ->
+                        core.name to histories.coreLoad(core.name).mean(CORE_SMOOTHING_SAMPLES)
                     }
                 }
             }
@@ -256,7 +254,5 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
         /** Five seconds at one snapshot per second. */
         const val CORE_SMOOTHING_SAMPLES = 5
 
-        const val DIAL_FLOOR_MHZ = 4_000.0
-        const val DIAL_STEP_MHZ = 500.0
     }
 }

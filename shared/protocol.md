@@ -77,7 +77,7 @@ Unknown fields must be ignored by both sides so v1.x can add fields without brea
   "type": "snap",
   "t": 1764380000,
   "cpu":  { "load": 23.4, "perCore": [12.0, 48.1],
-            "cores": [ { "name": "P-Core #1", "clockMHz": 4800, "tempC": 78 } ],
+            "cores": [ { "name": "P-Core #1", "load": 62.5, "clockMHz": 4800, "tempC": 78 } ],
             "tempC": 61, "clockMHz": 3900, "powerW": 28 },
   "gpu":  { "state": "active", "load": 41, "tempC": 58, "vramUsedMB": 2100, "powerW": 45, "clockMHz": 1800 },
   "ram":  { "usedMB": 14200 },
@@ -95,7 +95,12 @@ it must not report zeroes, which would be indistinguishable from a GPU that is a
 
 `cpu.perCore` is load per *logical processor* — twenty entries on a 14-core i7-13800H, because
 the P-cores are hyper-threaded. `cpu.cores` is one entry per *physical core*, fourteen on the
-same chip, carrying the clock and temperature that core reports.
+same chip, carrying that core's load, clock and temperature.
+
+`cores[].load` is the mean of the core's threads. A hyper-threaded core reports two logical
+processors, and averaging them keeps the per-core figures summing to the package load the way
+`cpu.load` does; taking the higher thread instead would make a half-busy core read as a full
+one. A core with a single thread, like an E-core, reports that thread's figure unchanged.
 
 **There is deliberately no per-core power.** This hardware exposes power only for the whole
 package (`CPU Package`, `CPU Cores`, `CPU Memory`, `CPU Platform`); nothing reports what an

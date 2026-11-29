@@ -54,7 +54,7 @@ public class ProtocolContractTests
             Cpu: cpu ?? new CpuSnap(
                 15.22,
                 [26.47, 0, 25],
-                [new CoreSnap("P-Core #1", 3723.775, 88), new CoreSnap("E-Core #1", 2800, 81)],
+                [new CoreSnap("P-Core #1", 62.5, 3723.775, 88), new CoreSnap("E-Core #1", 11.0, 2800, 81)],
                 88,
                 3723.775,
                 37.213),

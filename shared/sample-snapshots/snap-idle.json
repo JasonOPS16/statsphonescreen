@@ -28,71 +28,85 @@
     "cores": [
       {
         "name": "P-Core #1",
+        "load": 14.0,
         "clockMHz": 3723.775,
         "tempC": 88
       },
       {
         "name": "P-Core #2",
+        "load": 15.5,
         "clockMHz": 3723.775,
         "tempC": 88
       },
       {
         "name": "P-Core #3",
+        "load": 17.0,
         "clockMHz": 3723.775,
         "tempC": 88
       },
       {
         "name": "P-Core #4",
+        "load": 18.5,
         "clockMHz": 3723.775,
         "tempC": 88
       },
       {
         "name": "P-Core #5",
+        "load": 14.0,
         "clockMHz": 3723.775,
         "tempC": 88
       },
       {
         "name": "P-Core #6",
+        "load": 15.5,
         "clockMHz": 3723.775,
         "tempC": 88
       },
       {
         "name": "E-Core #1",
+        "load": 17.0,
         "clockMHz": 2800.0,
         "tempC": 81
       },
       {
         "name": "E-Core #2",
+        "load": 18.5,
         "clockMHz": 2800.0,
         "tempC": 81
       },
       {
         "name": "E-Core #3",
+        "load": 14.0,
         "clockMHz": 2800.0,
         "tempC": 81
       },
       {
         "name": "E-Core #4",
+        "load": 15.5,
         "clockMHz": 2800.0,
         "tempC": 81
       },
       {
         "name": "E-Core #5",
+        "load": 17.0,
         "clockMHz": 2800.0,
         "tempC": 81
       },
       {
         "name": "E-Core #6",
+        "load": 18.5,
         "clockMHz": 2800.0,
         "tempC": 81
       },
       {
         "name": "E-Core #7",
+        "load": 14.0,
         "clockMHz": 2800.0,
         "tempC": 81
       },
       {
         "name": "E-Core #8",
+        "load": 15.5,
         "clockMHz": 2800.0,
         "tempC": 81
       }

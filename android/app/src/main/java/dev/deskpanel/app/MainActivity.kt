@@ -43,8 +43,8 @@ class MainActivity : ComponentActivity() {
             val cpuLoadDisplay by model.cpuLoadDisplay.collectAsState()
             val revision by model.revision.collectAsState()
             val stale by model.stale.collectAsState()
-            val peakClockMHz by model.peakClockMHz.collectAsState()
             val coreClocks by model.coreClockDisplay.collectAsState()
+            val coreLoads by model.coreLoadDisplay.collectAsState()
 
             KeepScreenOn(enabled = state is ConnState.Live)
             Dim(dimmed = stale)
@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                 CpuScreen(
                     hello = live.hello,
                     snap = currentSnap,
-                    peakClockMHz = peakClockMHz,
+                    coreLoads = coreLoads,
                     coreClocks = coreClocks,
                     onBack = { showCpu = false },
                 )
