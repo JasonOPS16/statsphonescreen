@@ -1,6 +1,7 @@
 package dev.deskpanel.app.model
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.deskpanel.app.net.ConnState
@@ -8,6 +9,7 @@ import dev.deskpanel.app.net.WsClient
 import dev.deskpanel.app.store.TokenStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
@@ -85,6 +87,14 @@ class MetricHistories {
     val netDown = History()
     val netUp = History()
 
+    /**
+     * Total I/O per disk, kept per drive letter because a machine can have several and their
+     * traffic has nothing to do with each other.
+     */
+    private val diskIo = mutableMapOf<String, History>()
+
+    fun diskIo(name: String): History = diskIo.getOrPut(name) { History() }
+
     fun record(snap: Snap) {
         cpuLoad.add(snap.cpu.load)
         cpuTemp.add(snap.cpu.tempC)
@@ -95,6 +105,16 @@ class MetricHistories {
         ramUsed.add(snap.ram.usedMB)
         netDown.add(snap.net.downBps)
         netUp.add(snap.net.upBps)
+
+        snap.disks.forEach { disk ->
+            // Null only when neither end could be read; a disk that is simply idle reports 0
+            // and should draw a flat line rather than a gap.
+            val total = when {
+                disk.readBps == null && disk.writeBps == null -> null
+                else -> (disk.readBps ?: 0.0) + (disk.writeBps ?: 0.0)
+            }
+            diskIo(disk.name).add(total)
+        }
     }
 }
 
@@ -129,6 +149,18 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     private val _cpuLoadDisplay = MutableStateFlow<Double?>(null)
     val cpuLoadDisplay: StateFlow<Double?> = _cpuLoadDisplay.asStateFlow()
 
+    /**
+     * True when nothing has arrived for a while, which dims the screen.
+     *
+     * Driven by elapsed time rather than by the connection state on purpose: a socket that
+     * is open but silent leaves a bright panel of stale numbers on the desk, and that is
+     * exactly the case worth catching.
+     */
+    private val _stale = MutableStateFlow(false)
+    val stale: StateFlow<Boolean> = _stale.asStateFlow()
+
+    private var lastDataAt = 0L
+
     init {
         viewModelScope.launch {
             client.snapshots.collect { snap ->
@@ -137,7 +169,17 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
                     _snapshot.value = snap
                     _cpuLoadDisplay.value = histories.cpuLoad.mean(CPU_SMOOTHING_SAMPLES)
                     _revision.value = _revision.value + 1
+                    lastDataAt = SystemClock.elapsedRealtime()
+                    _stale.value = false
                 }
+            }
+        }
+
+        viewModelScope.launch {
+            while (true) {
+                delay(STALE_CHECK_MS)
+                val since = SystemClock.elapsedRealtime() - lastDataAt
+                _stale.value = lastDataAt != 0L && since > STALE_AFTER_MS
             }
         }
     }
@@ -167,5 +209,8 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     private companion object {
         /** Four seconds at one snapshot per second. */
         const val CPU_SMOOTHING_SAMPLES = 4
+
+        const val STALE_AFTER_MS = 5 * 60 * 1000L
+        const val STALE_CHECK_MS = 10_000L
     }
 }

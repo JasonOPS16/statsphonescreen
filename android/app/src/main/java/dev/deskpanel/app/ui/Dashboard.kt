@@ -3,14 +3,17 @@ package dev.deskpanel.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,10 +21,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.material3.Text
 import dev.deskpanel.app.model.Hello
+import dev.deskpanel.app.model.MetricHistories
 import dev.deskpanel.app.model.Snap
 import dev.deskpanel.app.net.ConnState
 
@@ -31,21 +35,52 @@ private val TileBackground = Color(0xFF0E0E0E)
 private val Label = Color(0xFF8A8A8A)
 private val Value = Color(0xFFF2F2F2)
 private val Secondary = Color(0xFFB0B0B0)
-private val Accent = Color(0xFF4FC3F7)
-private val Warn = Color(0xFFFFB74D)
 private val Track = Color(0xFF1C1C1C)
+
+private val CpuColor = Color(0xFF4FC3F7)
+private val GpuColor = Color(0xFF9CCC65)
+private val RamColor = Color(0xFFBA68C8)
+private val NetColor = Color(0xFF4DD0E1)
+private val DiskColor = Color(0xFFFFB74D)
+private val Warn = Color(0xFFFFB74D)
+
+/** How far the panel is nudged to spread OLED wear. Kept in dp, not pixels. */
+data class PanelShift(val x: Dp, val y: Dp) {
+    companion object {
+        val None = PanelShift(0.dp, 0.dp)
+    }
+}
+
+/** One pane of the grid: everything a tile needs in order to draw itself. */
+private data class Pane(
+    val label: String,
+    val value: String,
+    val unit: String,
+    val secondary: String,
+    val history: List<Double?>,
+    val color: Color,
+    val range: ClosedFloatingPointRange<Double>?,
+    val dimmed: Boolean = false,
+    val perCore: List<Double?>? = null,
+)
 
 @Composable
 fun Dashboard(
     state: ConnState,
     snapshot: Snap?,
+    histories: MetricHistories,
+    revision: Int,
     cpuLoadDisplay: Double? = null,
+    shift: PanelShift = PanelShift.None,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Background),
+            .background(Background)
+            // Burn-in shift: the whole panel moves a pixel or two every few minutes so that
+            // no tile edge sits on the same OLED pixels for hours.
+            .offset(x = shift.x, y = shift.y),
         contentAlignment = Alignment.Center,
     ) {
         when (state) {
@@ -53,7 +88,7 @@ fun Dashboard(
                 if (snapshot == null) {
                     Message("Connected", "waiting for the first reading")
                 } else {
-                    Tiles(state.hello, snapshot, cpuLoadDisplay)
+                    Panels(state.hello, snapshot, histories, revision, cpuLoadDisplay)
                 }
 
             is ConnState.Waiting -> Message(
@@ -99,29 +134,24 @@ private fun Message(title: String, detail: String) {
 }
 
 @Composable
-private fun Tiles(hello: Hello, snap: Snap, cpuLoadDisplay: Double?) {
-    // Milestone 4 keeps the layout deliberately plain; the adaptive grid and sparklines are
-    // milestone 5.
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            hello.host,
-            color = Label,
-            fontSize = 13.sp,
-            fontFamily = FontFamily.Monospace,
-        )
+private fun Panels(
+    hello: Hello,
+    snap: Snap,
+    histories: MetricHistories,
+    revision: Int,
+    cpuLoadDisplay: Double?,
+) {
+    // The ring buffers are mutated in place rather than replaced, so reading revision here
+    // is what ties a new snapshot to a recomposition.
+    @Suppress("UNUSED_EXPRESSION")
+    revision
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Tile(
+    val percentRange = 0.0..100.0
+
+    val panes = buildList {
+        add(
+            Pane(
                 label = "CPU",
-                // Smoothed for reading; snap.cpu.load keeps the measured value.
                 value = formatPercent(cpuLoadDisplay ?: snap.cpu.load),
                 unit = "%",
                 secondary = listOf(
@@ -129,10 +159,15 @@ private fun Tiles(hello: Hello, snap: Snap, cpuLoadDisplay: Double?) {
                     formatClock(snap.cpu.clockMHz),
                     formatWatts(snap.cpu.powerW),
                 ).joinToString("  "),
-                modifier = Modifier.weight(1f),
-            )
+                history = histories.cpuLoad.toList(),
+                color = CpuColor,
+                range = percentRange,
+                perCore = snap.cpu.perCore.takeIf { it.isNotEmpty() },
+            ),
+        )
 
-            Tile(
+        add(
+            Pane(
                 label = "GPU",
                 value = if (snap.gpu.isAsleep) NO_VALUE else formatPercent(snap.gpu.load),
                 unit = if (snap.gpu.isAsleep) "" else "%",
@@ -145,129 +180,184 @@ private fun Tiles(hello: Hello, snap: Snap, cpuLoadDisplay: Double?) {
                         formatWatts(snap.gpu.powerW),
                     ).joinToString("  ")
                 },
-                valueColor = if (snap.gpu.isAsleep) Label else Value,
-                modifier = Modifier.weight(1f),
-            )
-        }
+                history = histories.gpuLoad.toList(),
+                color = GpuColor,
+                range = percentRange,
+                dimmed = snap.gpu.isAsleep,
+            ),
+        )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Tile(
+        add(
+            Pane(
                 label = "RAM",
                 value = formatMegabytes(snap.ram.usedMB),
                 unit = "",
                 secondary = hello.ramTotalMB?.let { "of ${formatMegabytes(it)}" } ?: "",
-                modifier = Modifier.weight(1f),
-            )
+                history = histories.ramUsed.toList(),
+                color = RamColor,
+                // Scaled against the machine's actual memory, so the line shows how full the
+                // machine is rather than magnifying a few hundred megabytes of noise.
+                range = hello.ramTotalMB?.let { 0.0..it },
+            ),
+        )
 
-            Tile(
+        add(
+            Pane(
                 label = "NET",
                 value = formatRate(snap.net.downBps),
-                unit = "",
+                unit = "down",
                 secondary = "up ${formatRate(snap.net.upBps)}",
-                modifier = Modifier.weight(1f),
-            )
-        }
+                history = histories.netDown.toList(),
+                color = NetColor,
+                // Autoscaled: throughput has no natural ceiling to plot against.
+                range = null,
+            ),
+        )
 
         snap.disks.forEach { disk ->
-            Tile(
-                label = "DISK ${disk.name}",
-                value = formatPercent(disk.usedPct),
-                unit = "% used",
-                secondary = "r ${formatRate(disk.readBps)}   w ${formatRate(disk.writeBps)}",
-                modifier = Modifier.fillMaxWidth(),
+            add(
+                Pane(
+                    label = "DISK ${disk.name}",
+                    value = formatPercent(disk.usedPct),
+                    unit = "% used",
+                    secondary = "r ${formatRate(disk.readBps)}   w ${formatRate(disk.writeBps)}",
+                    history = histories.diskIo(disk.name).toList(),
+                    color = DiskColor,
+                    // Autoscaled: the graph is read plus write, which has no fixed ceiling.
+                    range = null,
+                ),
             )
         }
+    }
 
-        if (snap.cpu.perCore.isNotEmpty()) {
-            PerCore(snap.cpu.perCore)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Three columns when there is width to spare, two when the phone is upright. Rows
+        // share the height, so the grid fills the screen instead of leaving dead black below.
+        val columns = if (maxWidth > maxHeight) 3 else 2
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                hello.host,
+                color = Label,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+            )
+
+            panes.chunked(columns).forEach { row ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    row.forEach { pane ->
+                        Tile(pane, modifier = Modifier.weight(1f).fillMaxHeight())
+                    }
+                    // Keeps a short last row's tiles the same width as every other row's.
+                    repeat(columns - row.size) {
+                        Box(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Tile(
-    label: String,
-    value: String,
-    unit: String,
-    secondary: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = Value,
-) {
+private fun Tile(pane: Pane, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .background(TileBackground, RoundedCornerShape(10.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, color = Label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(pane.label, color = Label, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+
         Row(verticalAlignment = Alignment.Bottom) {
             Text(
-                value,
-                color = valueColor,
-                fontSize = 34.sp,
+                pane.value,
+                color = if (pane.dimmed) Label else Value,
+                fontSize = 30.sp,
                 fontWeight = FontWeight.Light,
                 fontFamily = FontFamily.Monospace,
             )
-            if (unit.isNotEmpty()) {
+            if (pane.unit.isNotEmpty()) {
                 Text(
-                    unit,
+                    pane.unit,
                     color = Label,
-                    fontSize = 13.sp,
+                    fontSize = 11.sp,
                     modifier = Modifier.padding(start = 4.dp, bottom = 5.dp),
                 )
             }
         }
-        if (secondary.isNotEmpty()) {
+
+        if (pane.secondary.isNotEmpty()) {
             Text(
-                secondary,
+                pane.secondary,
                 color = Secondary,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
             )
+        }
+
+        // The graph grows into whatever height the tile has. A fixed strip left a tall tile
+        // mostly empty, which wasted the space the adaptive grid had just won back.
+        Column(
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(top = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (pane.history.size >= 2) {
+                Sparkline(
+                    values = pane.history,
+                    color = pane.color,
+                    range = pane.range,
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                )
+            } else {
+                Box(modifier = Modifier.weight(1f))
+            }
+
+            // The CPU tile carries per-thread bars as well as its own history.
+            if (pane.perCore != null) {
+                PerCore(pane.perCore, modifier = Modifier.height(28.dp))
+            }
         }
     }
 }
 
 /** Bars rather than numbers: twenty threads of detail has to read at a glance. */
 @Composable
-private fun PerCore(perCore: List<Double?>) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(TileBackground, RoundedCornerShape(10.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+private fun PerCore(perCore: List<Double?>, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.Bottom,
     ) {
-        Text("THREADS", color = Label, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(32.dp)
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
-        ) {
-            perCore.forEach { load ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .background(Track, RoundedCornerShape(2.dp)),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    // A null thread reading draws nothing, so a missing sensor is visibly
-                    // absent rather than shown as idle.
-                    if (load != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .fillMaxHeight((load / 100.0).toFloat().coerceIn(0f, 1f))
-                                .background(
-                                    if (load > 85) Warn else Accent,
-                                    RoundedCornerShape(2.dp),
-                                ),
-                        )
-                    }
+        perCore.forEach { load ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(Track, RoundedCornerShape(2.dp)),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                // A null thread reading draws nothing, so a missing sensor is visibly absent
+                // rather than shown as idle.
+                if (load != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight((load / 100.0).toFloat().coerceIn(0.02f, 1f))
+                            .background(
+                                if (load > 85) Warn else CpuColor,
+                                RoundedCornerShape(2.dp),
+                            ),
+                    )
                 }
             }
         }
