@@ -129,6 +129,7 @@ class WsClient(private val scope: CoroutineScope) {
             .build()
 
         val ended = kotlinx.coroutines.CompletableDeferred<Outcome>()
+        var gotHello = false
 
         val listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -144,6 +145,7 @@ class WsClient(private val scope: CoroutineScope) {
                         // A successful hello is the only proof the token was accepted, so the
                         // backoff resets here rather than on socket open.
                         backoffMs = START_BACKOFF_MS
+                        gotHello = true
                         _state.value = ConnState.Live(message)
                     }
 
@@ -167,9 +169,20 @@ class WsClient(private val scope: CoroutineScope) {
         }
 
         socket = http.newWebSocket(request, listener)
+
+        // An open socket that never says hello is a stall, not a connection: the panel would
+        // sit on "Connecting" indefinitely. Give up and reconnect instead of waiting forever.
+        val watchdog = scope.launch {
+            delay(HELLO_TIMEOUT_MS)
+            if (!gotHello) {
+                ended.complete(Outcome.Dropped("no hello within ${HELLO_TIMEOUT_MS / 1000}s"))
+            }
+        }
+
         try {
             return ended.await()
         } finally {
+            watchdog.cancel()
             socket?.cancel()
             socket = null
         }
@@ -187,6 +200,7 @@ class WsClient(private val scope: CoroutineScope) {
         const val AGENT_PORT = 8765
         const val START_BACKOFF_MS = 500L
         const val MAX_BACKOFF_MS = 3_000L
+        const val HELLO_TIMEOUT_MS = 10_000L
         const val NORMAL_CLOSURE = 1000
         const val HTTP_UNAUTHORIZED = 401
     }

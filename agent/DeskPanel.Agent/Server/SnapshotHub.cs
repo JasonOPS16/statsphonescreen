@@ -16,27 +16,35 @@ public sealed class SnapshotHub
     private readonly Lock _gate = new();
     private readonly List<Channel<Snap>> _subscribers = [];
 
-    private Hello? _hello;
+    /// <summary>
+    /// Completed once the sampler has described the machine.
+    ///
+    /// A client can connect before that happens: Kestrel accepts as soon as it is listening,
+    /// while the first sensor refresh takes seconds on an elevated run that enumerates storage
+    /// devices. Handing out a null hello in that window left the app connected but with
+    /// nothing to show, waiting forever for a message that had already been skipped. Clients
+    /// now await this instead.
+    /// </summary>
+    private readonly TaskCompletionSource<Hello> _helloReady =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private Snap? _latest;
 
-    /// <summary>The machine description, available as soon as the sampler has opened the sensors.</summary>
+    /// <summary>The machine description, or null until the sampler has opened the sensors.</summary>
     public Hello? Hello
     {
-        get
-        {
-            lock (_gate)
-            {
-                return _hello;
-            }
-        }
+        get => _helloReady.Task.IsCompletedSuccessfully ? _helloReady.Task.Result : null;
         set
         {
-            lock (_gate)
+            if (value is not null)
             {
-                _hello = value;
+                _helloReady.TrySetResult(value);
             }
         }
     }
+
+    /// <summary>Waits until the machine has been described. The sampler completes this once.</summary>
+    public Task<Hello> HelloAsync(CancellationToken cancel) => _helloReady.Task.WaitAsync(cancel);
 
     /// <summary>
     /// The most recent snapshot, so a client that connects between ticks has something to draw

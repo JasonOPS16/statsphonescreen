@@ -127,11 +127,11 @@ public static class WsServer
 
     private static async Task SendStreamAsync(WebSocket socket, SnapshotHub hub, CancellationToken cancel)
     {
-        Hello? hello = hub.Hello;
-        if (hello is not null)
-        {
-            await SendAsync(socket, ProtocolJson.Serialize(hello), cancel);
-        }
+        // Wait for the machine description rather than skipping it. A client that connects
+        // during the first sensor refresh would otherwise never receive a hello at all, and
+        // would sit showing "Connecting" while snapshots it could not interpret went past.
+        Hello hello = await hub.HelloAsync(cancel);
+        await SendAsync(socket, ProtocolJson.Serialize(hello), cancel);
 
         using SnapshotHub.Subscription subscription = hub.Subscribe();
 

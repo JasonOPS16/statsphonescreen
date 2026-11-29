@@ -70,6 +70,38 @@ public class SnapshotHubTests
     }
 
     [Fact]
+    public async Task A_client_connecting_before_the_first_sensor_read_still_gets_hello()
+    {
+        // Kestrel accepts as soon as it is listening, while the first sensor refresh takes
+        // seconds on an elevated run. Skipping hello in that window left the app connected
+        // with nothing to show, stuck on "Connecting" forever.
+        var hub = new SnapshotHub();
+        Assert.Null(hub.Hello);
+
+        Task<Hello> waiting = hub.HelloAsync(CancellationToken.None);
+        Assert.False(waiting.IsCompleted);
+
+        hub.Hello = new Hello(
+            "HOST", new CpuInfo(null, null, null), new GpuInfo(null, null), null, []);
+
+        Hello hello = await waiting;
+        Assert.Equal("HOST", hello.Host);
+    }
+
+    [Fact]
+    public async Task Hello_is_available_immediately_once_it_has_been_set()
+    {
+        var hub = new SnapshotHub
+        {
+            Hello = new Hello("HOST", new CpuInfo(null, null, null), new GpuInfo(null, null), null, []),
+        };
+
+        Assert.NotNull(hub.Hello);
+        Hello hello = await hub.HelloAsync(CancellationToken.None);
+        Assert.Equal("HOST", hello.Host);
+    }
+
+    [Fact]
     public void Disposing_a_subscription_removes_it()
     {
         var hub = new SnapshotHub();
