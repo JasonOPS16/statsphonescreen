@@ -1,0 +1,131 @@
+package dev.deskpanel.app.model
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import dev.deskpanel.app.net.ConnState
+import dev.deskpanel.app.net.WsClient
+import dev.deskpanel.app.store.TokenStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+/**
+ * A fixed-size window of recent values for one metric.
+ *
+ * Backed by one array that is written in a circle, so a panel left running for hours never
+ * grows its memory use. Nulls are kept rather than skipped: a gap in a sensor is part of the
+ * history and a graph should show it as a gap, not close over it.
+ */
+class History(val capacity: Int = HISTORY_SIZE) {
+    private val values = arrayOfNulls<Double>(capacity)
+    private var next = 0
+    private var filled = 0
+
+    val size: Int get() = filled
+
+    fun add(value: Double?) {
+        values[next] = value
+        next = (next + 1) % capacity
+        if (filled < capacity) {
+            filled++
+        }
+    }
+
+    /** Oldest first, so a caller can draw left to right without reversing anything. */
+    fun toList(): List<Double?> {
+        if (filled == 0) {
+            return emptyList()
+        }
+
+        val start = if (filled < capacity) 0 else next
+        return List(filled) { values[(start + it) % capacity] }
+    }
+
+    fun latest(): Double? = if (filled == 0) null else values[(next - 1 + capacity) % capacity]
+
+    companion object {
+        const val HISTORY_SIZE = 120
+    }
+}
+
+/** Every metric the dashboard keeps a history for. */
+class MetricHistories {
+    val cpuLoad = History()
+    val cpuTemp = History()
+    val cpuPower = History()
+    val gpuLoad = History()
+    val gpuTemp = History()
+    val gpuPower = History()
+    val ramUsed = History()
+    val netDown = History()
+    val netUp = History()
+
+    fun record(snap: Snap) {
+        cpuLoad.add(snap.cpu.load)
+        cpuTemp.add(snap.cpu.tempC)
+        cpuPower.add(snap.cpu.powerW)
+        gpuLoad.add(snap.gpu.load)
+        gpuTemp.add(snap.gpu.tempC)
+        gpuPower.add(snap.gpu.powerW)
+        ramUsed.add(snap.ram.usedMB)
+        netDown.add(snap.net.downBps)
+        netUp.add(snap.net.upBps)
+    }
+}
+
+/**
+ * Holds the connection and the rolling history, and survives rotation so turning the phone
+ * does not blank the graphs.
+ */
+class MetricsViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val tokenStore = TokenStore(application)
+    private val client = WsClient(viewModelScope)
+
+    val state: StateFlow<ConnState> = client.state
+
+    private val _snapshot = MutableStateFlow<Snap?>(null)
+    val snapshot: StateFlow<Snap?> = _snapshot.asStateFlow()
+
+    /** Mutated in place as snapshots arrive; [revision] is what tells Compose to redraw. */
+    val histories = MetricHistories()
+
+    private val _revision = MutableStateFlow(0)
+    val revision: StateFlow<Int> = _revision.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            client.snapshots.collect { snap ->
+                if (snap != null) {
+                    histories.record(snap)
+                    _snapshot.value = snap
+                    _revision.value = _revision.value + 1
+                }
+            }
+        }
+    }
+
+    /**
+     * Takes the token the agent passed as an intent extra, remembering it so a relaunch by
+     * hand — from the launcher, with no extra — still connects.
+     */
+    fun start(tokenFromIntent: String?) {
+        viewModelScope.launch {
+            if (tokenFromIntent != null) {
+                tokenStore.save(tokenFromIntent)
+            }
+
+            val token = tokenFromIntent ?: tokenStore.load()
+            if (token != null) {
+                client.connect(token)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        client.stop()
+        super.onCleared()
+    }
+}

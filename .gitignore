@@ -39,3 +39,6 @@ logs/
 
 # --- Tools downloaded on first run ---
 tools/platform-tools/
+
+# Gradle wrapper jar must be committed; the blanket build ignores above must not catch it.
+!gradle/wrapper/gradle-wrapper.jar
