@@ -4,7 +4,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
@@ -75,8 +74,12 @@ fun CoreDial(
             fontWeight = FontWeight.Medium,
         )
 
+        // No aspectRatio here. Forcing the box square from its height made each ring wider
+        // than its grid column and every dial overlapped its neighbour on the phone. The
+        // canvas already draws a circle on the smaller dimension and centres it, so letting
+        // the box simply fill the cell keeps the dial round and inside its column.
         Box(
-            modifier = Modifier.fillMaxWidth().weight(1f).aspectRatio(1f, matchHeightConstraintsFirst = true),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
