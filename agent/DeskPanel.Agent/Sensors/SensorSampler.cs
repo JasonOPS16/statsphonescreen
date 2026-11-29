@@ -270,13 +270,24 @@ public sealed partial class SensorSampler(SnapshotHub hub, ILogger<SensorSampler
     private static double? PackagePowerSensor(IEnumerable<IHardware> hardware) =>
         SensorMap.Pick(hardware, HardwareType.Cpu, SensorType.Power, "CPU Package", "Package")?.Value;
 
-    private static GpuSnap BuildGpu(IList<IHardware> hardware)
+    /// <summary>
+    /// Opened the first time the GPU is seen awake, never before.
+    ///
+    /// Initialising NVML touches the adapter, and waking a parked dGPU to ask what its power
+    /// limit is would undo the whole reason this agent checks for sleep in the first place.
+    /// </summary>
+    private NvidiaLimits? _gpuLimits;
+
+    private GpuSnap BuildGpu(IList<IHardware> hardware)
     {
         if (!hardware.Any(h => h.HardwareType == HardwareType.GpuNvidia) ||
             SensorMap.LooksAsleep(hardware))
         {
             return GpuSnap.Asleep();
         }
+
+        _gpuLimits ??= NvidiaLimits.Open();
+        GpuLimits limits = _gpuLimits.Read();
 
         return GpuSnap.Active(
             Readings.Percent(SensorMap.Pick(
@@ -285,10 +296,22 @@ public sealed partial class SensorSampler(SnapshotHub hub, ILogger<SensorSampler
                 hardware, HardwareType.GpuNvidia, SensorType.Temperature, "GPU Core", "Core")?.Value,
             SensorMap.Pick(
                 hardware, HardwareType.GpuNvidia, SensorType.SmallData, "GPU Memory Used", "Memory Used")?.Value,
+            Readings.PlausiblePower(
+                SensorMap.Pick(
+                    hardware, HardwareType.GpuNvidia, SensorType.Power, "GPU Package", "Package")?.Value,
+                limits.MaxPowerW),
             SensorMap.Pick(
-                hardware, HardwareType.GpuNvidia, SensorType.Power, "GPU Package", "Package")?.Value,
-            SensorMap.Pick(
-                hardware, HardwareType.GpuNvidia, SensorType.Clock, "GPU Core", "Core")?.Value);
+                hardware, HardwareType.GpuNvidia, SensorType.Clock, "GPU Core", "Core")?.Value,
+            limits.PowerLimitW,
+            limits.TempLimitC);
+    }
+
+    /// <summary>Closes NVML if it was ever opened.</summary>
+    public override void Dispose()
+    {
+        _gpuLimits?.Dispose();
+        _gpuLimits = null;
+        base.Dispose();
     }
 
     private static double? UsedRamMB(IEnumerable<IHardware> hardware)

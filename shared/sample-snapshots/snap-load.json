@@ -121,7 +121,9 @@
     "tempC": 81,
     "vramUsedMB": 6420,
     "powerW": 102.6,
-    "clockMHz": 2130
+    "clockMHz": 2130,
+    "powerLimitW": 95,
+    "tempLimitC": 97
   },
   "ram": {
     "usedMB": 15104

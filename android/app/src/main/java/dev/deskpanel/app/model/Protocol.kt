@@ -86,6 +86,16 @@ data class GpuSnap(
     val vramUsedMB: Double? = null,
     val powerW: Double? = null,
     val clockMHz: Double? = null,
+    /**
+     * Limits the driver reported, not measurements, and null unless it reported them. A gauge
+     * may scale against these; nothing may substitute a typical figure for the card when they
+     * are absent, because an invented ceiling looks exactly like a real one on screen.
+     *
+     * [tempLimitC] is where the card throttles, which is well above the temperature its
+     * cooling aims for, so it must not be shown as an expected operating temperature.
+     */
+    val powerLimitW: Double? = null,
+    val tempLimitC: Double? = null,
 ) {
     /**
      * A parked GPU reports null for every measurement rather than zeroes, which would be

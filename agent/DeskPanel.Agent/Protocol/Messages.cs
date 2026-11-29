@@ -66,7 +66,15 @@ public sealed record CpuSnap(
 /// </summary>
 public sealed record GpuSnap
 {
-    private GpuSnap(string state, double? load, double? tempC, double? vramUsedMB, double? powerW, double? clockMHz)
+    private GpuSnap(
+        string state,
+        double? load,
+        double? tempC,
+        double? vramUsedMB,
+        double? powerW,
+        double? clockMHz,
+        double? powerLimitW,
+        double? tempLimitC)
     {
         State = state;
         Load = load;
@@ -74,6 +82,8 @@ public sealed record GpuSnap
         VramUsedMB = vramUsedMB;
         PowerW = powerW;
         ClockMHz = clockMHz;
+        PowerLimitW = powerLimitW;
+        TempLimitC = tempLimitC;
     }
 
     [JsonPropertyName("state")] public string State { get; }
@@ -88,11 +98,27 @@ public sealed record GpuSnap
 
     [JsonPropertyName("clockMHz")] public double? ClockMHz { get; }
 
-    public static GpuSnap Active(
-        double? load, double? tempC, double? vramUsedMB, double? powerW, double? clockMHz) =>
-        new("active", load, tempC, vramUsedMB, powerW, clockMHz);
+    /// <summary>
+    /// The ceiling the driver is enforcing right now, or null if it does not report one.
+    /// A limit rather than a measurement, and never guessed: a client scales a gauge against
+    /// this, and a plausible figure for the card would look identical on screen to a real one.
+    /// </summary>
+    [JsonPropertyName("powerLimitW")] public double? PowerLimitW { get; }
 
-    public static GpuSnap Asleep() => new("asleep", null, null, null, null, null);
+    /// <summary>The temperature at which the driver says this card throttles, or null.</summary>
+    [JsonPropertyName("tempLimitC")] public double? TempLimitC { get; }
+
+    public static GpuSnap Active(
+        double? load,
+        double? tempC,
+        double? vramUsedMB,
+        double? powerW,
+        double? clockMHz,
+        double? powerLimitW = null,
+        double? tempLimitC = null) =>
+        new("active", load, tempC, vramUsedMB, powerW, clockMHz, powerLimitW, tempLimitC);
+
+    public static GpuSnap Asleep() => new("asleep", null, null, null, null, null, null, null);
 }
 
 public sealed record DiskSnap(

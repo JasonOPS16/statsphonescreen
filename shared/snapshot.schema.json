@@ -102,7 +102,7 @@
         },
         "gpu": {
           "type": "object",
-          "required": ["state", "load", "tempC", "vramUsedMB", "powerW", "clockMHz"],
+          "required": ["state", "load", "tempC", "vramUsedMB", "powerW", "clockMHz", "powerLimitW", "tempLimitC"],
           "additionalProperties": false,
           "properties": {
             "state": {
@@ -113,7 +113,17 @@
             "tempC": { "type": ["number", "null"] },
             "vramUsedMB": { "type": ["number", "null"], "minimum": 0 },
             "powerW": { "type": ["number", "null"], "minimum": 0 },
-            "clockMHz": { "type": ["number", "null"], "minimum": 0 }
+            "clockMHz": { "type": ["number", "null"], "minimum": 0 },
+            "powerLimitW": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "The power ceiling the driver is currently enforcing, in watts. A limit, not a measurement: it is what the card will hold itself to, so a client may scale a gauge against it. Null unless the driver reports one — there is no fallback guess, because a plausible-looking ceiling nobody measured is exactly the kind of invented number this protocol refuses. Dynamic on purpose: laptops shift budget between CPU and GPU, so this is sent per snapshot rather than in hello."
+            },
+            "tempLimitC": {
+              "type": ["number", "null"],
+              "exclusiveMinimum": 0,
+              "description": "The temperature at which the driver says this card begins to throttle. Null unless the driver reports one. Note this is the throttling point, not the temperature the cooling aims for, which is typically well below it."
+            }
           },
           "if": { "properties": { "state": { "const": "asleep" } } },
           "then": {
@@ -122,7 +132,9 @@
               "tempC": { "type": "null" },
               "vramUsedMB": { "type": "null" },
               "powerW": { "type": "null" },
-              "clockMHz": { "type": "null" }
+              "clockMHz": { "type": "null" },
+              "powerLimitW": { "type": "null" },
+              "tempLimitC": { "type": "null" }
             }
           }
         },

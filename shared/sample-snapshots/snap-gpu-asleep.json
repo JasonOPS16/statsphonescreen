@@ -121,7 +121,9 @@
     "tempC": null,
     "vramUsedMB": null,
     "powerW": null,
-    "clockMHz": null
+    "clockMHz": null,
+    "powerLimitW": null,
+    "tempLimitC": null
   },
   "ram": {
     "usedMB": 9200

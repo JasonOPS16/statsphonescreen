@@ -72,6 +72,24 @@ fun GpuScreen(
             ?.let { "of ${formatMegabytes(it)}" }
             ?: gpu.peakVramUsedMB?.let { "peak ${formatMegabytes(it)}" }
 
+        // Temperature and power scale against the driver's own ceilings when it reports
+        // them, which makes a full ring mean "at the limit the hardware set" rather than
+        // "the highest this session happened to reach".
+        //
+        // The fallback matters: NVML has these, AMD and Intel do not, and the peak-seen
+        // scale is what keeps those machines honest instead of being given a ceiling that
+        // was never measured. The footnote always says which of the two is in force, so a
+        // half-swept ring is never ambiguous about what it is half of.
+        val tempCeiling = snap.gpu.tempLimitC ?: gpu.peakTempC
+        val tempFootnote = snap.gpu.tempLimitC
+            ?.let { "throttles at ${formatTemp(it)}" }
+            ?: gpu.peakTempC?.let { "peak ${formatTemp(it)}" }
+
+        val powerCeiling = snap.gpu.powerLimitW ?: gpu.peakPowerW
+        val powerFootnote = snap.gpu.powerLimitW
+            ?.let { "cap ${formatWatts(it)}" }
+            ?: gpu.peakPowerW?.let { "peak ${formatWatts(it)}" }
+
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -113,26 +131,24 @@ fun GpuScreen(
             ) {
                 Dial(
                     label = "TEMPERATURE",
-                    fraction = if (asleep) null else fractionOf(gpu.tempC, gpu.peakTempC),
+                    fraction = if (asleep) null else fractionOf(gpu.tempC, tempCeiling),
                     value = formatPercent(if (asleep) null else gpu.tempC),
                     unit = "°C",
                     color = GpuDialColor,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     valueSize = 30.sp,
-                    // Says what the ring is scaled against, because it is not a limit the
-                    // card reported — it is simply the hottest this session has been.
-                    footnote = gpu.peakTempC?.let { "peak ${formatTemp(it)}" },
+                    footnote = tempFootnote,
                 )
 
                 Dial(
                     label = "POWER",
-                    fraction = if (asleep) null else fractionOf(gpu.powerW, gpu.peakPowerW),
+                    fraction = if (asleep) null else fractionOf(gpu.powerW, powerCeiling),
                     value = formatPercent(if (asleep) null else gpu.powerW),
                     unit = "W",
                     color = GpuDialColor,
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                     valueSize = 30.sp,
-                    footnote = gpu.peakPowerW?.let { "peak ${formatWatts(it)}" },
+                    footnote = powerFootnote,
                 )
             }
         }

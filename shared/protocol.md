@@ -79,7 +79,8 @@ Unknown fields must be ignored by both sides so v1.x can add fields without brea
   "cpu":  { "load": 23.4, "perCore": [12.0, 48.1],
             "cores": [ { "name": "P-Core #1", "load": 62.5, "clockMHz": 4800, "tempC": 78 } ],
             "tempC": 61, "clockMHz": 3900, "powerW": 28 },
-  "gpu":  { "state": "active", "load": 41, "tempC": 58, "vramUsedMB": 2100, "powerW": 45, "clockMHz": 1800 },
+  "gpu":  { "state": "active", "load": 41, "tempC": 58, "vramUsedMB": 2100, "powerW": 45,
+            "clockMHz": 1800, "powerLimitW": 95, "tempLimitC": 97 },
   "ram":  { "usedMB": 14200 },
   "disks": [ { "name": "C:", "readBps": 0, "writeBps": 120000, "usedPct": 71 } ],
   "net":  { "downBps": 840000, "upBps": 52000 }
@@ -90,6 +91,25 @@ Unknown fields must be ignored by both sides so v1.x can add fields without brea
 
 `gpu.state` is `"active"` or `"asleep"`. An asleep GPU reports `null` for every other GPU field;
 it must not report zeroes, which would be indistinguishable from a GPU that is awake and idle.
+
+### GPU limits
+
+`gpu.powerLimitW` and `gpu.tempLimitC` are *limits*, not measurements: the power ceiling the
+driver is currently enforcing, and the temperature at which it says the card begins to
+throttle. They exist so a client can scale a gauge against something the hardware actually
+reported rather than against a plausible-looking constant.
+
+Both are `null` unless the driver reports them, and there is deliberately no fallback value.
+A client that wants a gauge anyway must derive its own scale from readings it has seen and
+say so in the interface; it must not substitute a typical figure for the card, because a
+ceiling nobody measured is indistinguishable on screen from one that was.
+
+`powerLimitW` is sent per snapshot rather than in `hello` because it moves: a laptop shifts
+power budget between CPU and GPU while running, so the enforced ceiling is live state.
+
+`tempLimitC` is the throttling point, not the temperature the cooling system aims for. Those
+differ widely — a card that targets 84 °C may not throttle until 97 °C — so a client must not
+present this as the expected operating temperature.
 
 ### Cores
 
