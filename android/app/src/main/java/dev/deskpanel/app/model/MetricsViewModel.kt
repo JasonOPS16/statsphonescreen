@@ -96,6 +96,11 @@ class MetricHistories {
 
     fun diskIo(name: String): History = diskIo.getOrPut(name) { History() }
 
+    /** Clock history per physical core, keyed by the name the CPU reports. */
+    private val coreClocks = mutableMapOf<String, History>()
+
+    fun coreClock(name: String): History = coreClocks.getOrPut(name) { History() }
+
     fun record(snap: Snap) {
         cpuLoad.add(snap.cpu.load)
         cpuTemp.add(snap.cpu.tempC)
@@ -106,6 +111,8 @@ class MetricHistories {
         ramUsed.add(snap.ram.usedMB)
         netDown.add(snap.net.downBps)
         netUp.add(snap.net.upBps)
+
+        snap.cpu.cores.forEach { core -> coreClock(core.name).add(core.clockMHz) }
 
         snap.disks.forEach { disk ->
             // Null only when neither end could be read; a disk that is simply idle reports 0
@@ -170,6 +177,17 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     private val _peakClockMHz = MutableStateFlow(DIAL_FLOOR_MHZ)
     val peakClockMHz: StateFlow<Double> = _peakClockMHz.asStateFlow()
 
+    /**
+     * Each core's clock averaged over the last few seconds, keyed by core name.
+     *
+     * A core's clock swings between idle and boost from one second to the next as the
+     * scheduler moves work around, which left fourteen dials flickering against each other
+     * and made the screen hard to read. The ring and the figure both follow this; the stored
+     * history keeps the measured values.
+     */
+    private val _coreClockDisplay = MutableStateFlow<Map<String, Double?>>(emptyMap())
+    val coreClockDisplay: StateFlow<Map<String, Double?>> = _coreClockDisplay.asStateFlow()
+
     private var lastDataAt = 0L
 
     init {
@@ -183,6 +201,12 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
                     lastDataAt = SystemClock.elapsedRealtime()
                     _stale.value = false
 
+                    _coreClockDisplay.value = snap.cpu.cores.associate { core ->
+                        core.name to histories.coreClock(core.name).mean(CORE_SMOOTHING_SAMPLES)
+                    }
+
+                    // The scale follows the measured peak, not the smoothed one, so a dial
+                    // never pegs at full sweep.
                     val fastest = snap.cpu.cores.mapNotNull { it.clockMHz }.maxOrNull()
                     if (fastest != null && fastest > _peakClockMHz.value) {
                         _peakClockMHz.value = ceil(fastest / DIAL_STEP_MHZ) * DIAL_STEP_MHZ
@@ -228,6 +252,9 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
 
         const val STALE_AFTER_MS = 5 * 60 * 1000L
         const val STALE_CHECK_MS = 10_000L
+
+        /** Five seconds at one snapshot per second. */
+        const val CORE_SMOOTHING_SAMPLES = 5
 
         const val DIAL_FLOOR_MHZ = 4_000.0
         const val DIAL_STEP_MHZ = 500.0

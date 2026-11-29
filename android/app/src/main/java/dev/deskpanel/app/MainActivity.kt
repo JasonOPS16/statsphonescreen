@@ -44,6 +44,7 @@ class MainActivity : ComponentActivity() {
             val revision by model.revision.collectAsState()
             val stale by model.stale.collectAsState()
             val peakClockMHz by model.peakClockMHz.collectAsState()
+            val coreClocks by model.coreClockDisplay.collectAsState()
 
             KeepScreenOn(enabled = state is ConnState.Live)
             Dim(dimmed = stale)
@@ -60,6 +61,7 @@ class MainActivity : ComponentActivity() {
                     hello = live.hello,
                     snap = currentSnap,
                     peakClockMHz = peakClockMHz,
+                    coreClocks = coreClocks,
                     onBack = { showCpu = false },
                 )
             } else {

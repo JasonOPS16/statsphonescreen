@@ -41,6 +41,7 @@ fun CpuScreen(
     hello: Hello,
     snap: Snap,
     peakClockMHz: Double,
+    coreClocks: Map<String, Double?>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,7 +85,10 @@ fun CpuScreen(
                     ) {
                         row.forEach { core ->
                             CoreDial(
-                                core = core,
+                                name = core.name,
+                                // Falls back to the raw reading for the first tick, before
+                                // there is anything to average.
+                                clockMHz = coreClocks[core.name] ?: core.clockMHz,
                                 maxClockMHz = peakClockMHz,
                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                             )

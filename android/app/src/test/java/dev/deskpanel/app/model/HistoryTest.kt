@@ -112,6 +112,28 @@ class HistoryTest {
     }
 
     @Test
+    fun `each core keeps its own clock history`() {
+        // Keyed by the name the CPU reports, so a P-core boosting cannot drag an E-core's
+        // dial up with it.
+        val histories = MetricHistories()
+        histories.coreClock("P-Core #1").add(4800.0)
+        histories.coreClock("E-Core #1").add(2400.0)
+
+        assertEquals(4800.0, histories.coreClock("P-Core #1").latest()!!, 0.0001)
+        assertEquals(2400.0, histories.coreClock("E-Core #1").latest()!!, 0.0001)
+    }
+
+    @Test
+    fun `a five second core average smooths a boost spike`() {
+        val history = History(8)
+        listOf(1000.0, 1000.0, 4800.0, 1000.0, 1000.0).forEach(history::add)
+
+        // The raw latest reading is an idle 1.0 GHz; the window says the core has been busy.
+        assertEquals(1000.0, history.latest()!!, 0.0001)
+        assertEquals(1760.0, history.mean(5)!!, 0.0001)
+    }
+
+    @Test
     fun `default capacity holds two minutes at one hertz`() {
         assertEquals(120, History().capacity)
     }

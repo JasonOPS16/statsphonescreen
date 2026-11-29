@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.deskpanel.app.model.CoreSnap
 
 /** The blue of the rev-counter sweep, and the unlit track behind it. */
 private val DialColor = Color(0xFF29B6F6)
@@ -41,15 +40,20 @@ private const val SWEEP_ANGLE = 270f
  * temperature per core while power could only ever be a package figure made the dials read
  * as if the two belonged together. Package temperature and power sit in the screen header,
  * where they are honest about their scope.
+ *
+ * @param clockMHz the figure to display, already smoothed by the caller. Fourteen dials each
+ *  following a raw per-second clock flickered against one another; the stored history still
+ *  holds what was measured.
  */
 @Composable
 fun CoreDial(
-    core: CoreSnap,
+    name: String,
+    clockMHz: Double?,
     maxClockMHz: Double,
     modifier: Modifier = Modifier,
     valueSize: TextUnit = 20.sp,
 ) {
-    val fraction = core.clockMHz
+    val fraction = clockMHz
         ?.let { (it / maxClockMHz).coerceIn(0.0, 1.0).toFloat() }
         ?: 0f
 
@@ -59,7 +63,7 @@ fun CoreDial(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
-            core.name,
+            name,
             color = DialLabel,
             fontSize = 10.sp,
             fontFamily = FontFamily.Monospace,
@@ -90,7 +94,7 @@ fun CoreDial(
 
                 // A core reporting nothing leaves the ring empty rather than drawing a zero
                 // that looks like a measured idle.
-                if (core.clockMHz != null) {
+                if (clockMHz != null) {
                     drawArc(
                         color = DialColor,
                         startAngle = START_ANGLE,
@@ -105,7 +109,7 @@ fun CoreDial(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    core.clockMHz?.let { formatGhzNumber(it) } ?: NO_VALUE,
+                    clockMHz?.let { formatGhzNumber(it) } ?: NO_VALUE,
                     color = DialValue,
                     fontSize = valueSize,
                     fontWeight = FontWeight.Light,
