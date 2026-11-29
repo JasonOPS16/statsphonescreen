@@ -47,3 +47,7 @@ fun formatRate(bytesPerSecond: Double?): String {
         else -> String.format(Locale.US, "%.0f B/s", bits)
     }
 }
+
+/** Just the number in GB, for a dial that already carries its unit underneath. */
+fun formatGigabytesNumber(mb: Double): String =
+    String.format(Locale.US, "%.1f", mb / 1024)

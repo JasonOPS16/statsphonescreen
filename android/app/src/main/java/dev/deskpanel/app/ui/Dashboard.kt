@@ -75,6 +75,7 @@ fun Dashboard(
     cpuLoadDisplay: Double? = null,
     shift: PanelShift = PanelShift.None,
     onCpuClick: (() -> Unit)? = null,
+    onGpuClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -91,7 +92,15 @@ fun Dashboard(
                 if (snapshot == null) {
                     Message("Connected", "waiting for the first reading")
                 } else {
-                    Panels(state.hello, snapshot, histories, revision, cpuLoadDisplay, onCpuClick)
+                    Panels(
+                        state.hello,
+                        snapshot,
+                        histories,
+                        revision,
+                        cpuLoadDisplay,
+                        onCpuClick,
+                        onGpuClick,
+                    )
                 }
 
             is ConnState.Waiting -> Message(
@@ -144,6 +153,7 @@ private fun Panels(
     revision: Int,
     cpuLoadDisplay: Double?,
     onCpuClick: (() -> Unit)?,
+    onGpuClick: (() -> Unit)?,
 ) {
     // The ring buffers are mutated in place rather than replaced, so reading revision here
     // is what ties a new snapshot to a recomposition.
@@ -189,6 +199,9 @@ private fun Panels(
                 color = GpuColor,
                 range = percentRange,
                 dimmed = snap.gpu.isAsleep,
+                // Still tappable while the card is parked: the screen it opens says so, and
+                // a tile that stops responding reads as a bug rather than as a sleeping GPU.
+                onClick = onGpuClick,
             ),
         )
 

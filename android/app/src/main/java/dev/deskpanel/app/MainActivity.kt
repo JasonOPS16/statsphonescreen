@@ -11,7 +11,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,6 +23,7 @@ import dev.deskpanel.app.model.MetricsViewModel
 import dev.deskpanel.app.net.ConnState
 import dev.deskpanel.app.ui.CpuScreen
 import dev.deskpanel.app.ui.Dashboard
+import dev.deskpanel.app.ui.GpuScreen
 import dev.deskpanel.app.ui.PanelShift
 import kotlinx.coroutines.delay
 
@@ -45,34 +45,48 @@ class MainActivity : ComponentActivity() {
             val stale by model.stale.collectAsState()
             val coreClocks by model.coreClockDisplay.collectAsState()
             val coreLoads by model.coreLoadDisplay.collectAsState()
+            val gpu by model.gpuView.collectAsState()
 
             KeepScreenOn(enabled = state is ConnState.Live)
             Dim(dimmed = stale)
 
             // Survives rotation, so turning the phone while looking at the cores does not
-            // throw you back to the dashboard.
-            var showCpu by rememberSaveable { mutableStateOf(false) }
+            // throw you back to the dashboard. An Int rather than an enum because that is
+            // what rememberSaveable can store without a custom Saver.
+            var screen by rememberSaveable { mutableIntStateOf(SCREEN_DASHBOARD) }
 
             val live = state as? ConnState.Live
             val currentSnap = snapshot
 
-            if (showCpu && live != null && currentSnap != null) {
-                CpuScreen(
-                    hello = live.hello,
-                    snap = currentSnap,
+            // A detail screen needs both a hello and a snapshot to draw anything, so losing
+            // the connection falls back to the dashboard, which knows how to explain itself.
+            val detail = if (live != null && currentSnap != null) screen else SCREEN_DASHBOARD
+
+            when (detail) {
+                SCREEN_CPU -> CpuScreen(
+                    hello = live!!.hello,
+                    snap = currentSnap!!,
                     coreLoads = coreLoads,
                     coreClocks = coreClocks,
-                    onBack = { showCpu = false },
+                    onBack = { screen = SCREEN_DASHBOARD },
                 )
-            } else {
-                Dashboard(
+
+                SCREEN_GPU -> GpuScreen(
+                    hello = live!!.hello,
+                    snap = currentSnap!!,
+                    gpu = gpu,
+                    onBack = { screen = SCREEN_DASHBOARD },
+                )
+
+                else -> Dashboard(
                     state = state,
                     snapshot = snapshot,
                     histories = model.histories,
                     revision = revision,
                     cpuLoadDisplay = cpuLoadDisplay,
                     shift = rememberBurnInShift(),
-                    onCpuClick = { showCpu = true },
+                    onCpuClick = { screen = SCREEN_CPU },
+                    onGpuClick = { screen = SCREEN_GPU },
                 )
             }
         }
@@ -161,6 +175,10 @@ class MainActivity : ComponentActivity() {
     private companion object {
         /** Matches the `--es token` extra the agent passes over adb. */
         const val EXTRA_TOKEN = "token"
+
+        const val SCREEN_DASHBOARD = 0
+        const val SCREEN_CPU = 1
+        const val SCREEN_GPU = 2
 
         const val DIM_BRIGHTNESS = 0.05f
         const val BRIGHTNESS_FOLLOW_SYSTEM = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE

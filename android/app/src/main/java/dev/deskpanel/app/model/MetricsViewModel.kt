@@ -83,6 +83,8 @@ class MetricHistories {
     val gpuLoad = History()
     val gpuTemp = History()
     val gpuPower = History()
+    val gpuVram = History()
+    val gpuClock = History()
     val ramUsed = History()
     val netDown = History()
     val netUp = History()
@@ -112,6 +114,8 @@ class MetricHistories {
         gpuLoad.add(snap.gpu.load)
         gpuTemp.add(snap.gpu.tempC)
         gpuPower.add(snap.gpu.powerW)
+        gpuVram.add(snap.gpu.vramUsedMB)
+        gpuClock.add(snap.gpu.clockMHz)
         ramUsed.add(snap.ram.usedMB)
         netDown.add(snap.net.downBps)
         netUp.add(snap.net.upBps)
@@ -131,6 +135,40 @@ class MetricHistories {
             diskIo(disk.name).add(total)
         }
     }
+}
+
+/**
+ * What the GPU screen draws: each reading smoothed for display, and the highest raw reading
+ * seen so far for the ones whose dial has no fixed ceiling.
+ *
+ * Utilisation has a true 0..100 and VRAM has a total the agent reports in its hello, so those
+ * two rings are scaled against real maximums. Temperature and power do not: nothing in the
+ * snapshot says what this card's limits are, and hard-coding a plausible 90 °C or 115 W would
+ * put a number on screen that no sensor ever produced. So their rings scale to the highest
+ * value measured since launch, and the dial says so underneath.
+ *
+ * The consequence worth knowing: the first reading is also the peak, so a ring starts full
+ * and settles as the card is actually worked. The alternative was inventing a ceiling.
+ *
+ * Peaks are taken from the raw snapshots, never the smoothed figures, so a peak is always a
+ * value the hardware really reported.
+ */
+data class GpuView(
+    val load: Double? = null,
+    val tempC: Double? = null,
+    val powerW: Double? = null,
+    val vramUsedMB: Double? = null,
+    val clockMHz: Double? = null,
+    val peakTempC: Double? = null,
+    val peakPowerW: Double? = null,
+    val peakVramUsedMB: Double? = null,
+)
+
+/** Highest of two readings, treating a missing one as no reading rather than as a zero. */
+private fun peak(current: Double?, candidate: Double?): Double? = when {
+    candidate == null -> current
+    current == null -> candidate
+    else -> maxOf(current, candidate)
 }
 
 /**
@@ -189,6 +227,13 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
     private val _coreLoadDisplay = MutableStateFlow<Map<String, Double?>>(emptyMap())
     val coreLoadDisplay: StateFlow<Map<String, Double?>> = _coreLoadDisplay.asStateFlow()
 
+    /**
+     * The GPU screen's dials: smoothed over the same window as the core dials, since a single
+     * card's load and clock swing from second to second exactly as a core's do.
+     */
+    private val _gpuView = MutableStateFlow(GpuView())
+    val gpuView: StateFlow<GpuView> = _gpuView.asStateFlow()
+
     private var lastDataAt = 0L
 
     init {
@@ -209,6 +254,20 @@ class MetricsViewModel(application: Application) : AndroidViewModel(application)
                     _coreLoadDisplay.value = snap.cpu.cores.associate { core ->
                         core.name to histories.coreLoad(core.name).mean(CORE_SMOOTHING_SAMPLES)
                     }
+
+                    // A parked GPU reports null for everything, which leaves the peaks alone
+                    // rather than dragging them down to zero while the card is asleep.
+                    val previous = _gpuView.value
+                    _gpuView.value = GpuView(
+                        load = histories.gpuLoad.mean(CORE_SMOOTHING_SAMPLES),
+                        tempC = histories.gpuTemp.mean(CORE_SMOOTHING_SAMPLES),
+                        powerW = histories.gpuPower.mean(CORE_SMOOTHING_SAMPLES),
+                        vramUsedMB = histories.gpuVram.mean(CORE_SMOOTHING_SAMPLES),
+                        clockMHz = histories.gpuClock.mean(CORE_SMOOTHING_SAMPLES),
+                        peakTempC = peak(previous.peakTempC, snap.gpu.tempC),
+                        peakPowerW = peak(previous.peakPowerW, snap.gpu.powerW),
+                        peakVramUsedMB = peak(previous.peakVramUsedMB, snap.gpu.vramUsedMB),
+                    )
                 }
             }
         }
