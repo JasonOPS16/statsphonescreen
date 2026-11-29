@@ -169,10 +169,20 @@ public sealed class SensorSampler(SnapshotHub hub, ILogger<SensorSampler> logger
             SensorMap.Pick(
                 hardware, HardwareType.Cpu, SensorType.Temperature,
                 "CPU Package", "Package", "Core Average", "Core Max")?.Value,
-            SensorMap.Pick(
-                hardware, HardwareType.Cpu, SensorType.Clock, "P-Core", "Core")?.Value,
+            Readings.MaxClock(CoreClocks(cpu)),
             Readings.PowerOrNull(PackagePowerSensor(hardware)));
     }
+
+    /// <summary>
+    /// Every per-core clock, excluding the bus-speed sensor that also reports as a Clock.
+    /// </summary>
+    private static IEnumerable<double?> CoreClocks(IHardware? cpu) =>
+        cpu is null
+            ? []
+            : cpu.Sensors
+                .Where(s => s.SensorType == SensorType.Clock &&
+                            s.Name.Contains("Core", StringComparison.OrdinalIgnoreCase))
+                .Select(s => (double?)s.Value);
 
     private static double? PackagePowerSensor(IEnumerable<IHardware> hardware) =>
         SensorMap.Pick(hardware, HardwareType.Cpu, SensorType.Power, "CPU Package", "Package")?.Value;

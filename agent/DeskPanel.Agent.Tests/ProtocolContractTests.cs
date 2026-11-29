@@ -157,6 +157,22 @@ public class ProtocolContractTests
     }
 
     [Fact]
+    public void Package_clock_is_the_fastest_core_not_an_arbitrary_one()
+    {
+        // Sampling one core reported 1.4 GHz on an idle tick and 4.9 GHz on the next, because
+        // the scheduler had moved work off it. The highest core is the stable, honest answer.
+        Assert.Equal(4931.0, Readings.MaxClock([1408.0, 4931.0, 900.0]));
+    }
+
+    [Fact]
+    public void Package_clock_ignores_cores_that_report_nothing()
+    {
+        Assert.Equal(3200.0, Readings.MaxClock([null, 3200.0, null]));
+        Assert.Null(Readings.MaxClock([null, null]));
+        Assert.Null(Readings.MaxClock([]));
+    }
+
+    [Fact]
     public void Every_committed_sample_message_still_matches_the_schema()
     {
         string directory = Path.Combine(AppContext.BaseDirectory, "shared", "sample-snapshots");

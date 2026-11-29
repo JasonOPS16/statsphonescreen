@@ -17,6 +17,30 @@ public static class Readings
         watts is null or <= 0 ? null : watts;
 
     /// <summary>
+    /// The clock to publish for a package, given every core's clock.
+    ///
+    /// The highest, not the first and not the mean. Picking one core reports whatever that
+    /// core happens to be doing, so the figure collapses to idle the moment the scheduler
+    /// moves work elsewhere — on this machine it swung between 1.4 and 4.9 GHz on consecutive
+    /// idle ticks. The mean is dragged down by parked E-cores and understates the chip. The
+    /// maximum answers the question a desk panel is actually asking: how fast is this CPU
+    /// running right now.
+    /// </summary>
+    public static double? MaxClock(IEnumerable<double?> coreClocks)
+    {
+        double? highest = null;
+        foreach (double? clock in coreClocks)
+        {
+            if (clock is not null && (highest is null || clock > highest))
+            {
+                highest = clock;
+            }
+        }
+
+        return highest;
+    }
+
+    /// <summary>
     /// Loads are published as 0-100. A sensor that briefly reports slightly outside that range
     /// would otherwise fail the contract the app validates against.
     /// </summary>
