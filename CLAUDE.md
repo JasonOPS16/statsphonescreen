@@ -6,7 +6,10 @@ Read `PLAN.md` first. It is the source of truth for scope, architecture, protoco
 
 - Host: Windows 11 on a Razer Blade 15 (2023), i7-13800H, RTX 4070 Laptop GPU (Optimus). Use PowerShell, not WSL:
   the agent needs Windows APIs and the Windows adb.
-- Sensor work (CPU temps/power) needs an elevated terminal. If a sensor reads null, check elevation before debugging code.
+- Sensor work (CPU temps/power) needs an elevated terminal **and the PawnIO driver**
+  (`winget install namazso.PawnIO`). LibreHardwareMonitor reads Intel MSRs through PawnIO, not WinRing0,
+  which this host blocks via Memory Integrity. If a sensor reads null, check both before debugging code:
+  `--dump` prints elevation and PawnIO status in its header.
 - Phone connects over USB with USB debugging on. Check `adb devices` before any phone step.
 
 ## Stack

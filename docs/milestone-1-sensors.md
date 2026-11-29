@@ -4,6 +4,27 @@ Findings from `dotnet run --project agent/DeskPanel.Agent -- --dump` on the host
 (`JASONS-LAPTOP`, Razer Blade 15 2023, i7-13800H, RTX 4070 Laptop, Windows 11 26300).
 These drive the sampler design in milestone 2.
 
+## Status: passed
+
+Gate met on real hardware after `winget install namazso.PawnIO`, elevated:
+
+```
+cpu.load         OK       15.22 %
+cpu.tempC        OK       88 °C        from CPU Package
+cpu.clockMHz     OK       3723.775 MHz  from P-Core #1
+cpu.powerW       OK       37.213 W      from CPU Package
+gpu.load         OK       0 %           from GPU Core
+gpu.tempC        OK       61 °C        from GPU Core
+gpu.vramUsedMB   OK       242 MB        from GPU Memory Used
+gpu.vramTotalMB  OK       8188 MB       from GPU Memory Total
+gpu.powerW       OK       3.779 W       from GPU Package
+gpu.clockMHz     OK       210 MHz       from GPU Core
+ram.usedMB       OK       13.492 GB     from Total Memory
+disks            OK       2 storage device(s)
+```
+
+Installing PawnIO was the whole fix; no Memory Integrity change was needed.
+
 ## Confirmed readings
 
 | Protocol field | Source sensor | Device | Needs admin |
