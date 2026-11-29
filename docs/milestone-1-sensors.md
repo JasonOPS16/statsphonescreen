@@ -86,7 +86,7 @@ battery — does not hold here: the GPU is already awake at idle, and our poll i
 there. The ~3.6 W floor is the cost of the dGPU being resident, not the cost of monitoring it.
 Worth re-measuring on battery, where Optimus is more aggressive.
 
-So the design changed: rather than gate the poll on a power state that cannot be read,
+The design changed accordingly: rather than gate the poll on a power state that cannot be read,
 `SensorMap.LooksAsleep` infers the state from the readings — an adapter reporting no load, no
 temperature and no power is published as `"asleep"` instead of a row of zeroes, which would be
 indistinguishable from a genuinely idle GPU. This still needs verifying against a 4070 that has
