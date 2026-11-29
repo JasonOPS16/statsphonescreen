@@ -1,5 +1,10 @@
 <Solution>
   <Folder Name="/agent/">
+    <Project Path="agent/DeskPanel.Agent.Tests/DeskPanel.Agent.Tests.csproj" />
     <Project Path="agent/DeskPanel.Agent/DeskPanel.Agent.csproj" />
+  </Folder>
+  <Folder Name="/tools/" />
+  <Folder Name="/tools/wscheck/">
+    <Project Path="tools/wscheck/DeskPanel.Tools.WsCheck.csproj" />
   </Folder>
 </Solution>

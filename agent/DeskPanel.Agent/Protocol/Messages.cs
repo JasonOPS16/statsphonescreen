@@ -1,0 +1,126 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace DeskPanel.Agent.Protocol;
+
+/// <summary>
+/// The wire format, as defined by <c>shared/protocol.md</c> and
+/// <c>shared/snapshot.schema.json</c>. Those two files are the contract; change them first.
+///
+/// Every measurement is nullable. A null means the sensor does not exist on this machine, the
+/// driver needed to read it is unavailable, or a rate has nothing to difference against yet.
+/// It never means zero.
+/// </summary>
+public static class ProtocolVersion
+{
+    public const int Current = 1;
+}
+
+public sealed record CpuInfo(
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("cores")] int? Cores,
+    [property: JsonPropertyName("threads")] int? Threads);
+
+public sealed record GpuInfo(
+    [property: JsonPropertyName("name")] string? Name,
+    [property: JsonPropertyName("vramTotalMB")] double? VramTotalMB);
+
+public sealed record Hello(
+    [property: JsonPropertyName("host")] string Host,
+    [property: JsonPropertyName("cpu")] CpuInfo Cpu,
+    [property: JsonPropertyName("gpu")] GpuInfo Gpu,
+    [property: JsonPropertyName("ramTotalMB")] double? RamTotalMB,
+    [property: JsonPropertyName("disks")] IReadOnlyList<string> Disks)
+{
+    [JsonPropertyName("type")]
+    public string Type => "hello";
+
+    [JsonPropertyName("v")]
+    public int V => ProtocolVersion.Current;
+}
+
+public sealed record CpuSnap(
+    [property: JsonPropertyName("load")] double? Load,
+    [property: JsonPropertyName("perCore")] IReadOnlyList<double?> PerCore,
+    [property: JsonPropertyName("tempC")] double? TempC,
+    [property: JsonPropertyName("clockMHz")] double? ClockMHz,
+    [property: JsonPropertyName("powerW")] double? PowerW);
+
+/// <summary>
+/// A GPU that has parked reports <see cref="GpuState.Asleep"/> and null for everything else.
+/// Zeroes would be indistinguishable from a GPU that is awake and idle, so
+/// <see cref="GpuSnap.Asleep"/> is the only way to build one.
+/// </summary>
+public sealed record GpuSnap
+{
+    private GpuSnap(string state, double? load, double? tempC, double? vramUsedMB, double? powerW, double? clockMHz)
+    {
+        State = state;
+        Load = load;
+        TempC = tempC;
+        VramUsedMB = vramUsedMB;
+        PowerW = powerW;
+        ClockMHz = clockMHz;
+    }
+
+    [JsonPropertyName("state")] public string State { get; }
+
+    [JsonPropertyName("load")] public double? Load { get; }
+
+    [JsonPropertyName("tempC")] public double? TempC { get; }
+
+    [JsonPropertyName("vramUsedMB")] public double? VramUsedMB { get; }
+
+    [JsonPropertyName("powerW")] public double? PowerW { get; }
+
+    [JsonPropertyName("clockMHz")] public double? ClockMHz { get; }
+
+    public static GpuSnap Active(
+        double? load, double? tempC, double? vramUsedMB, double? powerW, double? clockMHz) =>
+        new("active", load, tempC, vramUsedMB, powerW, clockMHz);
+
+    public static GpuSnap Asleep() => new("asleep", null, null, null, null, null);
+}
+
+public sealed record DiskSnap(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("readBps")] double? ReadBps,
+    [property: JsonPropertyName("writeBps")] double? WriteBps,
+    [property: JsonPropertyName("usedPct")] double? UsedPct);
+
+public sealed record RamSnap(
+    [property: JsonPropertyName("usedMB")] double? UsedMB);
+
+public sealed record NetSnap(
+    [property: JsonPropertyName("downBps")] double? DownBps,
+    [property: JsonPropertyName("upBps")] double? UpBps);
+
+public sealed record Snap(
+    [property: JsonPropertyName("t")] long T,
+    [property: JsonPropertyName("cpu")] CpuSnap Cpu,
+    [property: JsonPropertyName("gpu")] GpuSnap Gpu,
+    [property: JsonPropertyName("ram")] RamSnap Ram,
+    [property: JsonPropertyName("disks")] IReadOnlyList<DiskSnap> Disks,
+    [property: JsonPropertyName("net")] NetSnap Net)
+{
+    [JsonPropertyName("type")]
+    public string Type => "snap";
+}
+
+/// <summary>
+/// Source-generated serialization: no reflection at runtime, and the shape is fixed at build
+/// time so a trimmed single-file publish cannot silently drop a property.
+/// </summary>
+[JsonSourceGenerationOptions(
+    DefaultIgnoreCondition = JsonIgnoreCondition.Never,
+    NumberHandling = JsonNumberHandling.Strict)]
+[JsonSerializable(typeof(Hello))]
+[JsonSerializable(typeof(Snap))]
+public sealed partial class ProtocolJson : JsonSerializerContext
+{
+    public static string Serialize(Hello hello) =>
+        JsonSerializer.Serialize(hello, Default.Hello);
+
+    public static string Serialize(Snap snap) =>
+        JsonSerializer.Serialize(snap, Default.Snap);
+}
