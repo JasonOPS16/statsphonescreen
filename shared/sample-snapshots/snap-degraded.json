@@ -17,7 +17,10 @@
     "powerW": 3.779,
     "clockMHz": 210,
     "powerLimitW": null,
-    "tempLimitC": null
+    "tempLimitC": null,
+    "hotSpotTempC": null,
+    "memoryJunctionTempC": null,
+    "engines": []
   },
   "ram": {
     "usedMB": 13812

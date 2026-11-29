@@ -23,6 +23,7 @@ import dev.deskpanel.app.model.MetricsViewModel
 import dev.deskpanel.app.net.ConnState
 import dev.deskpanel.app.ui.CpuScreen
 import dev.deskpanel.app.ui.Dashboard
+import dev.deskpanel.app.ui.GpuEnginesScreen
 import dev.deskpanel.app.ui.GpuScreen
 import dev.deskpanel.app.ui.PanelShift
 import kotlinx.coroutines.delay
@@ -76,6 +77,16 @@ class MainActivity : ComponentActivity() {
                     snap = currentSnap!!,
                     gpu = gpu,
                     onBack = { screen = SCREEN_DASHBOARD },
+                    onSeeEngines = { screen = SCREEN_GPU_ENGINES },
+                )
+
+                // Back goes to the GPU screen, not the dashboard: this was reached from
+                // there, and skipping a level on the way out loses your place.
+                SCREEN_GPU_ENGINES -> GpuEnginesScreen(
+                    snap = currentSnap!!,
+                    histories = model.histories,
+                    revision = revision,
+                    onBack = { screen = SCREEN_GPU },
                 )
 
                 else -> Dashboard(
@@ -179,6 +190,7 @@ class MainActivity : ComponentActivity() {
         const val SCREEN_DASHBOARD = 0
         const val SCREEN_CPU = 1
         const val SCREEN_GPU = 2
+        const val SCREEN_GPU_ENGINES = 3
 
         const val DIM_BRIGHTNESS = 0.05f
         const val BRIGHTNESS_FOLLOW_SYSTEM = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE

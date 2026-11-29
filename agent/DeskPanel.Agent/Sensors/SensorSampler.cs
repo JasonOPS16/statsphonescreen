@@ -303,7 +303,13 @@ public sealed partial class SensorSampler(SnapshotHub hub, ILogger<SensorSampler
             SensorMap.Pick(
                 hardware, HardwareType.GpuNvidia, SensorType.Clock, "GPU Core", "Core")?.Value,
             limits.PowerLimitW,
-            limits.TempLimitC);
+            limits.TempLimitC,
+            SensorMap.Pick(
+                hardware, HardwareType.GpuNvidia, SensorType.Temperature, "GPU Hot Spot", "Hot Spot")?.Value,
+            SensorMap.Pick(
+                hardware, HardwareType.GpuNvidia, SensorType.Temperature,
+                "GPU Memory Junction", "Memory Junction")?.Value,
+            GpuEngines.Build(hardware));
     }
 
     /// <summary>Closes NVML if it was ever opened.</summary>

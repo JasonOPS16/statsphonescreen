@@ -123,7 +123,18 @@
     "powerW": 3.779,
     "clockMHz": 210,
     "powerLimitW": 95,
-    "tempLimitC": 97
+    "tempLimitC": 97,
+    "hotSpotTempC": 67,
+    "memoryJunctionTempC": 71,
+    "engines": [
+      { "name": "3D", "group": "3d", "load": 0 },
+      { "name": "Copy #1", "group": "copy", "load": 0 },
+      { "name": "Copy #2", "group": "copy", "load": 0 },
+      { "name": "Video Decode", "group": "video-decode", "load": 0 },
+      { "name": "Video Encode", "group": "video-encode", "load": 0 },
+      { "name": "Memory Controller", "group": "memory-controller", "load": 0 },
+      { "name": "Bus", "group": "bus", "load": 0 }
+    ]
   },
   "ram": {
     "usedMB": 13812

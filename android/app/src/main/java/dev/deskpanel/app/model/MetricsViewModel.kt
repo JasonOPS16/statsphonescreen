@@ -107,6 +107,17 @@ class MetricHistories {
 
     fun coreLoad(name: String): History = coreLoads.getOrPut(name) { History() }
 
+    /**
+     * Load history per GPU engine, keyed by the name the card reports.
+     *
+     * Kept for every engine, not just the ones currently on screen: an engine that spiked
+     * and went quiet is exactly what the sparkline is there to show, and deciding after the
+     * fact that a row was interesting is too late to start recording it.
+     */
+    private val engineLoads = mutableMapOf<String, History>()
+
+    fun engineLoad(name: String): History = engineLoads.getOrPut(name) { History() }
+
     fun record(snap: Snap) {
         cpuLoad.add(snap.cpu.load)
         cpuTemp.add(snap.cpu.tempC)
@@ -123,6 +134,10 @@ class MetricHistories {
         snap.cpu.cores.forEach { core ->
             coreClock(core.name).add(core.clockMHz)
             coreLoad(core.name).add(core.load)
+        }
+
+        snap.gpu.engines.forEach { engine ->
+            engineLoad(engine.name).add(engine.load)
         }
 
         snap.disks.forEach { disk ->

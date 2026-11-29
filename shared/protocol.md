@@ -80,7 +80,10 @@ Unknown fields must be ignored by both sides so v1.x can add fields without brea
             "cores": [ { "name": "P-Core #1", "load": 62.5, "clockMHz": 4800, "tempC": 78 } ],
             "tempC": 61, "clockMHz": 3900, "powerW": 28 },
   "gpu":  { "state": "active", "load": 41, "tempC": 58, "vramUsedMB": 2100, "powerW": 45,
-            "clockMHz": 1800, "powerLimitW": 95, "tempLimitC": 97 },
+            "clockMHz": 1800, "powerLimitW": 95, "tempLimitC": 97,
+            "hotSpotTempC": 71, "memoryJunctionTempC": 76,
+            "engines": [ { "name": "3D", "group": "3d", "load": 64 },
+                         { "name": "Copy #1", "group": "copy", "load": 9 } ] },
   "ram":  { "usedMB": 14200 },
   "disks": [ { "name": "C:", "readBps": 0, "writeBps": 120000, "usedPct": 71 } ],
   "net":  { "downBps": 840000, "upBps": 52000 }
@@ -110,6 +113,31 @@ power budget between CPU and GPU while running, so the enforced ceiling is live 
 `tempLimitC` is the throttling point, not the temperature the cooling system aims for. Those
 differ widely — a card that targets 84 °C may not throttle until 97 °C — so a client must not
 present this as the expected operating temperature.
+
+### GPU engines
+
+`gpu.engines` is per-engine utilisation: not how busy the card is, which `gpu.load` already
+says, but what it is busy doing. A video call lights up the video encode engine while 3D sits
+idle; a game pins 3D; a transfer into VRAM shows on the copy engines.
+
+There is deliberately no per-core equivalent of `cpu.cores` here, and there never will be. A
+GPU exposes nothing per core: an RTX 4070 Laptop has 4608 of them across 36 SMs, and reports
+one graphics clock, one memory clock and three temperature sensors for the whole board.
+Per-SM activity exists only in profiling tooling, which needs a CUDA context and adds
+overhead. Engines are the real division of the hardware, so engines are what this reports.
+
+Every engine the card reports is sent, in the card's own order and unfiltered. Which ones are
+worth showing is a presentation decision: a card reports engines that are permanently idle on
+a desktop machine, and a client is free to leave those out, but the agent does not decide
+that on its behalf.
+
+`group` is what a client collapses by. A card reports several engines of the same kind — six
+copy engines on this one, two security engines — and `name` numbers them (`"Copy #1"`) while
+`group` stays the same for all of them (`"copy"`). Grouping by this field rather than by
+parsing names means a client does not break when a card numbers its engines differently.
+
+`hotSpotTempC` and `memoryJunctionTempC` are the other two temperature sensors on the board.
+Both normally read above `tempC`, and on a laptop the memory junction is usually the hottest.
 
 ### Cores
 

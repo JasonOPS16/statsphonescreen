@@ -60,6 +60,16 @@ public sealed record CpuSnap(
     [property: JsonPropertyName("powerW")] double? PowerW);
 
 /// <summary>
+/// One GPU engine's utilisation: what the card is busy doing, rather than how busy it is.
+/// </summary>
+/// <param name="Name">Display name, numbered when the card reports several of a kind.</param>
+/// <param name="Group">Shared by every instance of one kind, so a client can collapse them.</param>
+public sealed record GpuEngineSnap(
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("group")] string Group,
+    [property: JsonPropertyName("load")] double? Load);
+
+/// <summary>
 /// A GPU that has parked reports <see cref="GpuState.Asleep"/> and null for everything else.
 /// Zeroes would be indistinguishable from a GPU that is awake and idle, so
 /// <see cref="GpuSnap.Asleep"/> is the only way to build one.
@@ -74,7 +84,10 @@ public sealed record GpuSnap
         double? powerW,
         double? clockMHz,
         double? powerLimitW,
-        double? tempLimitC)
+        double? tempLimitC,
+        double? hotSpotTempC,
+        double? memoryJunctionTempC,
+        IReadOnlyList<GpuEngineSnap> engines)
     {
         State = state;
         Load = load;
@@ -84,6 +97,9 @@ public sealed record GpuSnap
         ClockMHz = clockMHz;
         PowerLimitW = powerLimitW;
         TempLimitC = tempLimitC;
+        HotSpotTempC = hotSpotTempC;
+        MemoryJunctionTempC = memoryJunctionTempC;
+        Engines = engines;
     }
 
     [JsonPropertyName("state")] public string State { get; }
@@ -108,6 +124,18 @@ public sealed record GpuSnap
     /// <summary>The temperature at which the driver says this card throttles, or null.</summary>
     [JsonPropertyName("tempLimitC")] public double? TempLimitC { get; }
 
+    /// <summary>Hottest point on the die, which reads above <see cref="TempC"/>.</summary>
+    [JsonPropertyName("hotSpotTempC")] public double? HotSpotTempC { get; }
+
+    /// <summary>VRAM junction temperature, usually the hottest sensor on a laptop card.</summary>
+    [JsonPropertyName("memoryJunctionTempC")] public double? MemoryJunctionTempC { get; }
+
+    /// <summary>
+    /// Every engine the card reports, unfiltered and in its own order. A GPU exposes nothing
+    /// per core, so this is the closest equivalent to <c>cpu.cores</c> that the hardware has.
+    /// </summary>
+    [JsonPropertyName("engines")] public IReadOnlyList<GpuEngineSnap> Engines { get; }
+
     public static GpuSnap Active(
         double? load,
         double? tempC,
@@ -115,10 +143,19 @@ public sealed record GpuSnap
         double? powerW,
         double? clockMHz,
         double? powerLimitW = null,
-        double? tempLimitC = null) =>
-        new("active", load, tempC, vramUsedMB, powerW, clockMHz, powerLimitW, tempLimitC);
+        double? tempLimitC = null,
+        double? hotSpotTempC = null,
+        double? memoryJunctionTempC = null,
+        IReadOnlyList<GpuEngineSnap>? engines = null) =>
+        new("active", load, tempC, vramUsedMB, powerW, clockMHz, powerLimitW, tempLimitC,
+            hotSpotTempC, memoryJunctionTempC, engines ?? []);
 
-    public static GpuSnap Asleep() => new("asleep", null, null, null, null, null, null, null);
+    /// <summary>
+    /// A parked card reports no engines rather than a list of zeroes, which would be
+    /// indistinguishable from a card that is awake with nothing to do.
+    /// </summary>
+    public static GpuSnap Asleep() =>
+        new("asleep", null, null, null, null, null, null, null, null, null, []);
 }
 
 public sealed record DiskSnap(

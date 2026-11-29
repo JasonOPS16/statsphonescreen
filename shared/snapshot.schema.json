@@ -102,7 +102,7 @@
         },
         "gpu": {
           "type": "object",
-          "required": ["state", "load", "tempC", "vramUsedMB", "powerW", "clockMHz", "powerLimitW", "tempLimitC"],
+          "required": ["state", "load", "tempC", "vramUsedMB", "powerW", "clockMHz", "powerLimitW", "tempLimitC", "hotSpotTempC", "memoryJunctionTempC", "engines"],
           "additionalProperties": false,
           "properties": {
             "state": {
@@ -123,6 +123,36 @@
               "type": ["number", "null"],
               "exclusiveMinimum": 0,
               "description": "The temperature at which the driver says this card begins to throttle. Null unless the driver reports one. Note this is the throttling point, not the temperature the cooling aims for, which is typically well below it."
+            },
+            "hotSpotTempC": {
+              "type": ["number", "null"],
+              "description": "The hottest point on the die, which runs above the core figure in tempC."
+            },
+            "memoryJunctionTempC": {
+              "type": ["number", "null"],
+              "description": "VRAM junction temperature, usually the hottest sensor on a laptop card."
+            },
+            "engines": {
+              "type": "array",
+              "description": "Per-engine utilisation: what the GPU is busy doing, as opposed to how busy it is. A GPU has no per-core telemetry of any kind, so this is the closest equivalent to cpu.cores. Every engine the card reports is sent, unfiltered and in the card's own order: which of them are worth showing is a presentation decision and does not belong in the contract. Empty when the card reports none.",
+              "items": {
+                "type": "object",
+                "required": ["name", "group", "load"],
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Display name, numbered when a card reports several of a kind, e.g. \"Copy #1\"."
+                  },
+                  "group": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Kind of engine, shared by every instance of it, e.g. \"copy\". A client that wants to collapse the six copy engines into one row groups by this rather than by parsing names."
+                  },
+                  "load": { "$ref": "#/$defs/percent" }
+                }
+              }
             }
           },
           "if": { "properties": { "state": { "const": "asleep" } } },
@@ -134,7 +164,10 @@
               "powerW": { "type": "null" },
               "clockMHz": { "type": "null" },
               "powerLimitW": { "type": "null" },
-              "tempLimitC": { "type": "null" }
+              "tempLimitC": { "type": "null" },
+              "hotSpotTempC": { "type": "null" },
+              "memoryJunctionTempC": { "type": "null" },
+              "engines": { "maxItems": 0 }
             }
           }
         },

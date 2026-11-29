@@ -123,7 +123,10 @@
     "powerW": null,
     "clockMHz": null,
     "powerLimitW": null,
-    "tempLimitC": null
+    "tempLimitC": null,
+    "hotSpotTempC": null,
+    "memoryJunctionTempC": null,
+    "engines": []
   },
   "ram": {
     "usedMB": 9200

@@ -96,6 +96,18 @@ data class GpuSnap(
      */
     val powerLimitW: Double? = null,
     val tempLimitC: Double? = null,
+    /** Hottest point on the die, and the VRAM junction. Both read above [tempC]. */
+    val hotSpotTempC: Double? = null,
+    val memoryJunctionTempC: Double? = null,
+    /**
+     * What the card is busy doing, as opposed to how busy it is.
+     *
+     * There is no per-core equivalent and never will be: a GPU reports one graphics clock
+     * and three temperature sensors for thousands of cores. Engines are the real division of
+     * the hardware. Every engine the card reports arrives here, including ones permanently
+     * idle on a desktop machine, because choosing which to show is this app's job.
+     */
+    val engines: List<GpuEngineSnap> = emptyList(),
 ) {
     /**
      * A parked GPU reports null for every measurement rather than zeroes, which would be
@@ -103,6 +115,19 @@ data class GpuSnap(
      */
     val isAsleep: Boolean get() = state == "asleep"
 }
+
+/**
+ * One GPU engine's utilisation.
+ *
+ * [group] is shared by every instance of one kind — a card reports six copy engines and two
+ * security engines — so collapsing them means grouping by that rather than parsing [name].
+ */
+@Serializable
+data class GpuEngineSnap(
+    val name: String,
+    val group: String,
+    val load: Double? = null,
+)
 
 @Serializable
 data class RamSnap(val usedMB: Double? = null)

@@ -48,6 +48,7 @@ fun GpuScreen(
     snap: Snap,
     gpu: GpuView,
     onBack: () -> Unit,
+    onSeeEngines: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -58,7 +59,7 @@ fun GpuScreen(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Header(hello, snap, gpu)
+        Header(hello, snap, gpu, onSeeEngines)
 
         // A parked GPU reports null for every measurement, so the dials draw empty tracks
         // and em dashes. Kept on screen rather than replaced by a message: the layout does
@@ -156,7 +157,7 @@ fun GpuScreen(
 }
 
 @Composable
-private fun Header(hello: Hello, snap: Snap, gpu: GpuView) {
+private fun Header(hello: Hello, snap: Snap, gpu: GpuView, onSeeEngines: () -> Unit) {
     Column {
         Text(
             hello.gpu.name ?: "GPU",
@@ -177,16 +178,31 @@ private fun Header(hello: Hello, snap: Snap, gpu: GpuView) {
             )
         }
 
-        Text(
-            if (snap.gpu.isAsleep) {
-                "the card is parked and is not being polled — tap anywhere to go back"
-            } else {
-                "tap anywhere to go back"
-            },
-            color = HeaderLabel,
-            fontSize = 10.sp,
+        Row(
             modifier = Modifier.padding(top = 2.dp),
-        )
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                if (snap.gpu.isAsleep) {
+                    "the card is parked and is not being polled — tap anywhere to go back"
+                } else {
+                    "tap anywhere to go back"
+                },
+                color = HeaderLabel,
+                fontSize = 10.sp,
+            )
+
+            // Its own tap target inside a screen where tapping anywhere goes back. Compose
+            // gives the innermost clickable the tap, so this does not need the outer one
+            // disabled — but it does need to be visibly a separate thing to press.
+            Text(
+                "see engines ›",
+                color = HeaderValue,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.clickable(onClick = onSeeEngines),
+            )
+        }
     }
 }
 
