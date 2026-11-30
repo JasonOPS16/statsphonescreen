@@ -1,0 +1,86 @@
+name: build
+
+# What this can and cannot prove.
+#
+# It proves both halves compile, that the agent's tests pass, and that the single-file
+# publish still produces one exe. That is worth having: every one of those has broken at
+# least once during this project.
+#
+# It cannot prove the thing that actually matters. A GitHub runner has no PawnIO, no NVIDIA
+# card and no phone, so every sensor reads null, NVML is absent and adb finds nothing.
+# Hardware verification is manual and always will be; see docs/ for the evidence.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    name: Agent
+    # Windows because the agent targets net10.0-windows: WinForms for the tray, WMI for
+    # disks, DPAPI for the token. None of it cross-compiles.
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test agent/DeskPanel.Agent.Tests --nologo
+
+      - name: Publish single file
+        run: dotnet publish agent/DeskPanel.Agent -p:PublishProfile=SingleFile --nologo
+
+      - name: Check it is actually one file
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem agent/DeskPanel.Agent/bin/publish -File
+          $files | Format-Table Name, Length
+          if ($files.Count -ne 1) {
+            throw "Expected one published file, found $($files.Count). Something stopped being embedded."
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskPanel.Agent
+          path: agent/DeskPanel.Agent/bin/publish/DeskPanel.Agent.exe
+          if-no-files-found: error
+
+  app:
+    name: App
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          # The build targets JVM 17 but Gradle 9 itself wants a newer JDK to run on.
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install the compile SDK
+        # Pinned deliberately: Compose 1.13 requires compileSdk 37.1, which is why the
+        # Compose BOM is held at 2026.09.00. If this line and that pin ever disagree the
+        # build fails here rather than confusingly later.
+        run: sdkmanager --install "platforms;android-37"
+
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deskpanel-debug.apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

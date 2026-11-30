@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using DeskPanel.Agent.Diagnostics;
 using DeskPanel.Agent.Server;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -18,6 +19,7 @@ public sealed class AdbWatcher(
     AdbLocator locator,
     string appComponent,
     string token,
+    AgentStatus status,
     ILogger<AdbWatcher> logger) : BackgroundService
 {
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(2);
@@ -44,6 +46,7 @@ public sealed class AdbWatcher(
         {
             logger.LogError("No adb available; the phone cannot be reached. "
                           + "Install Android platform-tools and restart the agent.");
+            status.Phone = PhoneState.NoAdb;
             return;
         }
 
@@ -109,6 +112,12 @@ public sealed class AdbWatcher(
         // already prepared and never get its tunnel back.
         _prepared.RemoveWhere(serial => !devices.Any(d => d.Serial == serial && d.IsUsable));
 
+        if (devices.Count == 0)
+        {
+            status.Phone = PhoneState.NoDevice;
+            status.Serial = null;
+        }
+
         foreach (AdbDevice device in devices)
         {
             switch (device.State)
@@ -117,6 +126,8 @@ public sealed class AdbWatcher(
                     logger.LogWarning(
                         "{Serial} has not authorised this computer. Accept the "
                         + "\"Allow USB debugging\" prompt on the phone.", device.Serial);
+                    status.Phone = PhoneState.Unauthorized;
+                    status.Serial = device.Serial;
                     continue;
 
                 case AdbDeviceState.Authorizing:
@@ -182,6 +193,8 @@ public sealed class AdbWatcher(
             if (await client.LaunchAppAsync(serial, appComponent, token, cancel))
             {
                 logger.LogInformation("{Serial} is ready", serial);
+                status.Phone = PhoneState.Ready;
+                status.Serial = serial;
                 return;
             }
 
@@ -196,5 +209,7 @@ public sealed class AdbWatcher(
         logger.LogInformation(
             "Reverse tunnel is up on {Serial}, but the app did not start. Is it installed?",
             serial);
+        status.Phone = PhoneState.AppMissing;
+        status.Serial = serial;
     }
 }

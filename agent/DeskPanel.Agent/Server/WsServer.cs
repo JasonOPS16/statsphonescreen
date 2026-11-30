@@ -3,6 +3,7 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Threading.Channels;
 using DeskPanel.Agent.Adb;
+using DeskPanel.Agent.Diagnostics;
 using DeskPanel.Agent.Protocol;
 using DeskPanel.Agent.Sensors;
 using Microsoft.AspNetCore.Builder;
@@ -28,11 +29,18 @@ public static class WsServer
     /// <summary>The activity adb launches. Must match the Android app's manifest.</summary>
     public const string AppComponent = "dev.deskpanel.app/.MainActivity";
 
-    public static WebApplication Build(string token)
+    public static WebApplication Build(string token, FileLog? log = null, AgentStatus? status = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
 
         builder.Logging.AddSimpleConsole(o => o.SingleLine = true);
+
+        // The agent normally runs from the tray with no console attached, so the file is the
+        // only record of what it did. Console logging stays for when it is run by hand.
+        if (log is not null)
+        {
+            builder.Logging.AddProvider(new FileLogProvider(log));
+        }
 
         builder.WebHost.ConfigureKestrel(kestrel =>
         {
@@ -42,6 +50,7 @@ public static class WsServer
         });
 
         builder.Services.AddSingleton<SnapshotHub>();
+        builder.Services.AddSingleton(status ?? new AgentStatus());
         builder.Services.AddHostedService<SensorSampler>();
 
         builder.Services.AddSingleton<AdbLocator>();
@@ -49,6 +58,7 @@ public static class WsServer
             services.GetRequiredService<AdbLocator>(),
             AppComponent,
             token,
+            services.GetRequiredService<AgentStatus>(),
             services.GetRequiredService<ILogger<AdbWatcher>>()));
 
         WebApplication app = builder.Build();

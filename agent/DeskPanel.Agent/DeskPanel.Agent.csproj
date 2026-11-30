@@ -11,6 +11,11 @@
     <!-- LibreHardwareMonitor needs an x64 process to load its kernel driver. -->
     <PlatformTarget>x64</PlatformTarget>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The tray icon is a NotifyIcon, so the app needs Windows Forms. No designer, no
+         Form: the only window it ever shows is a MessageBox. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Starting the message loop by hand in Program.Main instead. -->
+    <ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
   </PropertyGroup>
 
   <ItemGroup>
